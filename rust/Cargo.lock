@@ -545,7 +545,9 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "aylis"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2ec6b6bc60bf9019fbcc5105ed4e31c81bea8cc2c2ff8b3a13d03c71e00b6e08"
 dependencies = [
  "aylis-3d",
  "aylis-build",
@@ -565,7 +567,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-3d"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9fdddd1aa7c9300cad53073f95f4e9124c4b85f600cb680c6545497b72332cbb"
 dependencies = [
  "aylis-core",
  "bytemuck",
@@ -585,6 +589,8 @@ dependencies = [
 [[package]]
 name = "aylis-accesskit-android"
 version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f5543f12832d6625d4a91775f3200a90da0ffec554d16af5babb87d4eb86cc35"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -594,14 +600,18 @@ dependencies = [
 
 [[package]]
 name = "aylis-build"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "459507c830ab7821a2568faf2c2d7378b3913191806786fbfdf894e4a7e24c09"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "aylis-controls"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbde2c04883aba95b9cd0e24dda0be0116934c65d71eadc259cd8d25539f8519"
 dependencies = [
  "aylis-controls-base",
  "aylis-controls-charts",
@@ -613,7 +623,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-controls-base"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b108c5bca637aac6b6b767b97d625460ca9f561151e43c4af34673914d709dc1"
 dependencies = [
  "aylis-core",
  "fancy-regex",
@@ -627,7 +639,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-controls-charts"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "96ccfb08cbf3cbb1f6c11c74b3a0745e0f7d84a210fe17cc345e2999254fde2f"
 dependencies = [
  "aylis-core",
  "serde",
@@ -636,7 +650,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-controls-device"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b2e529648bc7029c03a676000a91eb0475f7c84926bb0f84d869e491ea08da7"
 dependencies = [
  "aylis-core",
  "serde",
@@ -645,7 +661,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-controls-editors"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ad76a176ab7f9ba217eeb3e90a1f0c8ba1d2cb7eaa655cd19f54c149d158b7f"
 dependencies = [
  "aylis-core",
  "image",
@@ -655,7 +673,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-controls-industrial"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ce7f76b153dc63c7af1828f6e51159cc586060848c437328afe491eb4157eb3"
 dependencies = [
  "aylis-core",
  "serde",
@@ -664,14 +684,18 @@ dependencies = [
 
 [[package]]
 name = "aylis-core"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "82d6db5081b2afc9e132f44858286c84cf35d4f13733a6ddfeef2d25970e7c19"
 dependencies = [
  "web-time",
 ]
 
 [[package]]
 name = "aylis-d2d"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9f4d08a017ebc68a7817c7541ea9f589a9f8e79852b8925e7c98f85af5b81355"
 dependencies = [
  "aylis-core",
  "unicode-properties",
@@ -682,7 +706,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-data"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1dce5b9dd9fa835ede71c3c21e978b95ca9a3f8504a7258dac17309594025557"
 dependencies = [
  "aylis-core",
  "serde_json",
@@ -691,7 +717,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-dbcontrols"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c8f0df977f3ecab711372fe3fc98006b50128b24ce59d95aad6b6681417c85f6"
 dependencies = [
  "aylis-controls",
  "aylis-core",
@@ -702,7 +730,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-devlink"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "14694520143e26ca88d61418d4e65616f5339f7ac4f0bdde7a53e93dc14e22f9"
 dependencies = [
  "getrandom 0.2.17",
  "serde_json",
@@ -712,7 +742,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-json"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1fef0254d28bc21fed60cc7a2630c7921a094fcd19d6461d1da27dffab1ffc3a"
 dependencies = [
  "aylis-core",
  "serde_json",
@@ -720,7 +752,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-markdown"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2935a578b3eb68d78edb8e4c4f49d64604ec5372b4dec3b3e9afa14f2854bd02"
 dependencies = [
  "aylis-controls-base",
  "aylis-core",
@@ -729,7 +763,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-media"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0c5ca1046309f1c0127a64f01a15c8679fb94dae05747cc0c90675f6ba159fda"
 dependencies = [
  "aylis-core",
  "cpal",
@@ -753,7 +789,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-platform-winit"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1358c48cec45f3b1fc0acc62339fbdbc716d19459a49b06bf359966152fb4a45"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -799,7 +837,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-project"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e3686cdcd7cdfef8738158b39f6c15b1c56b12e86ee3748aa7f1358481d6ab09"
 dependencies = [
  "aylis-build",
  "aylis-core",
@@ -813,7 +853,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-providers"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "99499205e938a11c4d9d90904ec396926a0822c760c6c4616293087e35d99529"
 dependencies = [
  "aylis-core",
  "aylis-data",
@@ -837,7 +879,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-remote"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "74ca71890b87f803d7d558b0e29831789e9477ae285164cc9c98ed46dac7cd7c"
 dependencies = [
  "aylis-controls",
  "aylis-core",
@@ -853,11 +897,14 @@ dependencies = [
  "getrandom 0.3.4",
  "miniz_oxide 0.8.9",
  "serde_json",
+ "web-time",
 ]
 
 [[package]]
 name = "aylis-skia"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a7ecb8ceb55db3f704b2a1d41c652e95909628f2cf1a71a2dbc3f53984e083eb"
 dependencies = [
  "aylis-core",
  "skia-safe",
@@ -866,7 +913,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-vector"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ead0eb6a2e872e063ab718e4cbf0195dd85d4e6d880d4e6c6d17d9026c235038"
 dependencies = [
  "aylis-core",
  "roxmltree",
@@ -875,7 +924,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-web"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "66cd93076fd0f509d247119117f64240408d8e893560d1201d69e45962ab8081"
 dependencies = [
  "aylis-core",
  "js-sys",
@@ -885,7 +936,9 @@ dependencies = [
 
 [[package]]
 name = "aylis-webview"
-version = "0.10.1"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2cf53f78dd8e5ee69e09850f51191d338b8441f7072ec22cdee5c5e8a3e48152"
 dependencies = [
  "aylis-core",
 ]
@@ -3536,7 +3589,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d8fae84b431384b68627d0f9b3b1245fcf9f46f6c0e3dc902e9dce64edd1967"
 dependencies = [
  "libc",
- "windows-sys 0.45.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

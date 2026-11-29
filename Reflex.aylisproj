@@ -49,5 +49,6 @@
     "android": "core",
     "ios": "core",
     "web": "layout"
-  }
+  },
+  "sdk": "crates.io"
 }

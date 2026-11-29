@@ -54,12 +54,15 @@ pub fn norm(px: i32, py: i32, image: Rect) -> (u16, u16) {
 }
 
 /// O `WHEEL_DELTA` do Windows: um dente da roda no protocolo.
+#[cfg_attr(windows, allow(dead_code))]
 const WHEEL_DELTA: f32 = 120.0;
 
 /// A roda do Aylis (`delta` em pontos, positivo = pra cima / pra esquerda,
 /// como no winit; um dente = `line`) → dentes do protocolo (120 = um,
 /// positivo pra cima / pra direita, como no Windows). O que sobra de um dente
-/// fica em `rest` pro próximo (touchpad). Pura.
+/// fica em `rest` pro próximo (touchpad). Pura. No Windows a roda vem pela
+/// mensagem, já em dentes: só o Linux usa.
+#[cfg_attr(windows, allow(dead_code))]
 pub fn wheel_notches(rest: &mut (f32, f32), delta: (f32, f32), line: f32) -> (i16, i16) {
     let line = line.max(1.0);
     rest.0 -= delta.0 / line * WHEEL_DELTA;

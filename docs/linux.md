@@ -109,8 +109,8 @@ Com o `ufw` ligado, libere a porta 47800 (UDP e TCP).
 O protocolo manda a tecla **física** (scancode PC + estendida): com isso o
 layout que vale é o da máquina remota (ABNT2, teclas mortas, atalhos). No
 Windows a janela de vídeo lê o scancode das mensagens do Win32; no Linux, o
-`KeyEvent` do Aylis traz o `scancode` do evdev (desde a correção do Aylis
-depois da 0.10.1), que o `keymap` traduz pro do PC.
+`KeyEvent` do Aylis traz o `scancode` do evdev (desde o Aylis 0.11.0), que o
+`keymap` traduz pro do PC.
 
 O teclado inteiro (Super, Alt+Tab, Alt+F4...) vai pelo `KeyboardCapture` do
 Aylis, ligado na janela de vídeo só no Linux (no Windows segue o gancho
@@ -177,5 +177,6 @@ cada abertura; Super+Esc devolve os atalhos ao GNOME.
   e codificar no host — hoje só o sem perda), o clipboard (o GNOME não tem o
   *data-control* do Wayland: o do Aylis cai no X11), a tela bloqueada (a
   sessão aberta antes do bloqueio continua?), a janela do tamanho da tela
-  remota (depende do Aylis), a escala fracionária (não testada) e o ícone do
+  remota (o Aylis 0.12.1 corrigiu o tamanho e o monitor no Wayland; falta
+  conferir na VM), a escala fracionária (não testada) e o ícone do
   `.desktop` (que também faria o GNOME lembrar a permissão dos atalhos).
