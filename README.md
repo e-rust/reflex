@@ -83,9 +83,31 @@ Na IDE do Aylis, abra o `Reflex.aylisproj`: Compilar (Ctrl+F9) e Executar (F9)
 põem o `reflex.exe` em `runtime\`. Sem a IDE, `cargo build` em `rust\`.
 
 O **Publicar** gera `dist\windows\` com só o que vai pra outra máquina: o
-`reflex.exe` e as DLLs do FFmpeg. Copie a pasta e rode `reflex.exe --install`
-como administrador — ele baixa o openh264 da Cisco (é a condição da licença de
-patente do H.264) e confere o hash.
+`Reflex.exe`, as DLLs do FFmpeg e o instalador `Reflex-<versão>-setup.exe`
+(NSIS, por usuário, sem pedir administrador, com atalho no menu Iniciar e na
+área de trabalho). Para o Linux, o Publicar com o alvo Linux (WSL) gera o
+`.deb` do pacote `reflex-remoto` (`/opt/reflex-remoto`, atalho no menu: o
+nome `reflex` já é de outro pacote do Ubuntu, e a atualização automática
+trocava o nosso pelo dele); o WSL precisa de um Ubuntu com o
+PipeWire 1.x (`AYLIS_WSL_DISTRO`, ver [docs/linux.md](docs/linux.md)).
+
+Instalado, quem usa liga o acesso à máquina na aba **Esta máquina →
+Ativar acesso**: no Windows o UAC pede administrador, e o serviço é instalado
+a partir de `%ProgramFiles%\Reflex` (o exe e as DLLs vão para lá: o serviço roda
+como SYSTEM e não pode ficar numa pasta que o usuário grava); no Linux é o
+serviço do usuário no systemd, sem senha. Pela linha de comando é o mesmo
+`reflex --install` (como administrador no Windows), que também baixa o
+openh264 da Cisco (é a condição da licença de patente do H.264) e confere o
+hash.
+
+### Deixar alguém entrar sem cadastro
+
+Na máquina a ser acessada, **Esta máquina → Compartilhar acesso** mostra um
+código de uso único (troca a cada 10 min). Com "Perguntar aqui antes de
+deixar entrar" marcado, quem usar o código espera alguém na máquina clicar
+**Permitir** (a pergunta recusa sozinha em 60 s); desmarcado, entra direto.
+Quem vai acessar digita o código em **Conectar → Código de convite** (vazio
+entra pela chave, para quem já está cadastrado lá).
 
 ## Uso
 

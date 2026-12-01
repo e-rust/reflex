@@ -18,7 +18,11 @@ use crate::sessao::{self, Report, ViewOptions};
 
 /// O estado do form: cada janela aberta dele tem o seu (`self.data`).
 #[derive(Default)]
-pub struct Data {}
+pub struct Data {
+    /// Os endereços desta máquina, um por linha: o que o "Copiar" da aba
+    /// "Esta máquina" põe no clipboard.
+    enderecos: String,
+}
 
 /// `reflex --connect <endereço>`: a janela abre já conectando, e fechar o
 /// vídeo fecha o app.
@@ -56,10 +60,15 @@ fn mostrar_maquina(ui: &mut Ui, c: &FrmPrincipalComponents, r: &maquina::Resumo)
     c.lblServico.set_text(ui, r.servico.as_str());
     c.lblIdMaquina.set_text(ui, r.id.as_str());
     c.lblEnderecos.set_text(ui, r.enderecos.as_str());
+    c.btnCopiarEnderecos.set_text(ui, "Copiar");
+    c.btnCopiarEnderecos.set_enabled(ui, !r.copiar.is_empty());
     c.lvUsuarios.set_items(ui, &r.usuarios);
     c.lblConvite.set_text(ui, r.convite.as_str());
     c.btnCompartilhar.set_text(ui, r.botao_compartilhar);
     c.btnCompartilhar.set_enabled(ui, r.pode_compartilhar);
+    // A escolha vale para o próximo código: com um ativo, fica travada.
+    c.chkPerguntar.set_enabled(ui, r.pode_compartilhar && !r.compartilhando);
+    c.lyAtivar.set_visible(ui, r.pode_ativar);
     c.btnAtualizar.set_enabled(ui, true);
 }
 
@@ -91,6 +100,9 @@ impl FrmPrincipal {
         self.lblStatus.set_text(ui, format!("Conectando a {endereco}…"));
         let opcoes = self.opcoes(ui);
         opcoes.save();
+        // O código vale uma vez: sai do campo assim que é usado.
+        let credencial = sessao::credencial(&self.edtCodigo.text(ui));
+        self.edtCodigo.set_text(ui, "");
         // A linha de status mostra o que a conexão conta (de outra thread, pelo post).
         let (poster, form, status) = (ui.poster(), self.form.id, self.lblStatus);
         let report: Report = Arc::new(move |texto: &str| {
@@ -98,13 +110,20 @@ impl FrmPrincipal {
             poster.post_to(form, move |ui| status.set_text(ui, texto));
         });
         let poster = ui.poster();
-        std::thread::spawn(move || sessao::rodar(&endereco, opcoes, report, poster, crate::generated::video::JANELA));
+        std::thread::spawn(move || sessao::rodar(&endereco, credencial, opcoes, report, poster, crate::generated::video::JANELA));
     }
 
     pub fn btnCopiarId_click(&mut self, ui: &mut Ui, _sender: ComponentId, _args: &EventArgs) {
         let id = self.edtMeuId.text(ui);
         clipboard::set_text(ui, &id);
-        self.lblStatus.set_text(ui, "Meu ID copiado.");
+        // No botão: a linha de status fica embaixo do endereço, longe dele.
+        self.btnCopiarId.set_text(ui, "Copiado");
+    }
+
+    /// O endereço desta máquina, para mandar a quem vai conectar.
+    pub fn btnCopiarEnderecos_click(&mut self, ui: &mut Ui, _sender: ComponentId, _args: &EventArgs) {
+        clipboard::set_text(ui, &self.data.enderecos);
+        self.btnCopiarEnderecos.set_text(ui, "Copiado");
     }
 
     pub fn btnAtualizar_click(&mut self, ui: &mut Ui, _sender: ComponentId, _args: &EventArgs) {
@@ -114,7 +133,8 @@ impl FrmPrincipal {
     pub fn btnCompartilhar_click(&mut self, ui: &mut Ui, _sender: ComponentId, _args: &EventArgs) {
         self.btnCompartilhar.set_enabled(ui, false);
         let form = self.form.id;
-        ui.background(form, maquina::alternar_compartilhar, move |ui, feito| {
+        let perguntar = self.chkPerguntar.checked(ui);
+        ui.background(form, move || maquina::alternar_compartilhar(perguntar), move |ui, feito| {
             if let Err(e) = feito {
                 message_dlg(ui, &format!("Não foi possível mudar o compartilhamento.\n\n{e}"), DlgKind::Error, &[ModalResult::Ok], |_, _| {});
             }
@@ -133,6 +153,49 @@ impl FrmPrincipal {
             clipboard: escolha::at(&ClipboardMode::ALL, self.cmbClipboard.item_index(ui)),
         }
     }
+
+    /// Liga o acesso a esta máquina (no Windows, o UAC pergunta).
+    pub fn btnAtivar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.btnAtivar.set_enabled(ui, false);
+        self.lblAtivar.set_text(ui, "Ativando…");
+        let form = self.form.id;
+        ui.background(form, maquina::ativar, move |ui, feito| {
+            if let Some(c) = FrmPrincipal::components_of(ui, form) {
+                c.btnAtivar.set_enabled(ui, true);
+                c.lblAtivar.set_text(ui, "Deixa esta máquina ser acessada pelo Reflex.");
+            }
+            if let Err(e) = feito {
+                message_dlg(ui, &format!("Não foi possível ativar o acesso.\n\n{e}"), DlgKind::Error, &[ModalResult::Ok], |_, _| {});
+            }
+            recarregar_maquina(ui, form);
+        });
+    }
+
+    /// Clicar no endereço abre as últimas conexões embaixo dele.
+    pub fn edtEndereco_click(&mut self, ui: &mut Ui, _sender: crate::generated::Edit) {
+        let recentes = sessao::recent_addresses();
+        if recentes.is_empty() {
+            return;
+        }
+        // Até 6 linhas à vista (as outras rolam), mais o padding do popup e a borda da lista.
+        let altura = recentes.len().min(6) as f64 * self.lstRecentes.item_height(ui) + 16.0;
+        self.lstRecentes.set_items(ui, &recentes);
+        self.lstRecentes.set_item_index(ui, -1);
+        self.popRecentes.set_width(ui, self.edtEndereco.width(ui));
+        self.popRecentes.set_height(ui, altura);
+        if let Err(e) = self.popRecentes.popup(ui, self.edtEndereco) {
+            log::warn!("abrir as últimas conexões: {e}");
+        }
+    }
+
+    /// Uma das últimas conexões escolhida: vai para o campo de endereço.
+    pub fn lstRecentes_change(&mut self, ui: &mut Ui, _sender: crate::generated::ListBox, _value: String) {
+        let escolhido = usize::try_from(self.lstRecentes.item_index(ui)).ok().and_then(|i| self.lstRecentes.items(ui).into_iter().nth(i));
+        let Some(endereco) = escolhido else { return };
+        self.edtEndereco.set_text(ui, endereco);
+        let _ = self.popRecentes.close(ui);
+        self.edtEndereco.set_focus(ui);
+    }
 }
 
 /// Relê o serviço (fora da tela: o pipe pode demorar) e mostra na aba "Esta máquina"
@@ -142,8 +205,12 @@ fn recarregar_maquina(ui: &mut Ui, form: ComponentId) {
         c.btnAtualizar.set_enabled(ui, false);
     }
     ui.background(form, maquina::ler, move |ui, leitura| {
+        let r = maquina::resumo(&leitura);
         if let Some(c) = FrmPrincipal::components_of(ui, form) {
-            mostrar_maquina(ui, &c, &maquina::resumo(&leitura));
+            mostrar_maquina(ui, &c, &r);
+        }
+        if let Some(f) = FrmPrincipal::get_mut(ui) {
+            f.data.enderecos = r.copiar;
         }
     });
 }

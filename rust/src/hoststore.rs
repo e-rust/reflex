@@ -31,12 +31,30 @@ pub fn machine_fingerprint() -> Result<String, String> {
     Ok(id.access_id().to_string())
 }
 
-/// IPs locais (best-effort, via resolução do próprio nome), formatados pra
-/// digitar no viewer: IPv4 primeiro, IPv6 entre colchetes.
+/// IPs locais (best-effort), formatados pra digitar no viewer: IPv4 primeiro,
+/// IPv6 entre colchetes. Vêm da resolução do próprio nome e da rota de saída:
+/// no Linux o nome costuma dar só o `127.0.1.1` do `/etc/hosts`.
 pub fn local_addresses(port: u16) -> Vec<String> {
     use std::net::ToSocketAddrs;
-    let addrs: Vec<std::net::SocketAddr> = (hostname().as_str(), port).to_socket_addrs().map(|a| a.collect()).unwrap_or_default();
+    let mut addrs: Vec<std::net::SocketAddr> = (hostname().as_str(), port).to_socket_addrs().map(|a| a.collect()).unwrap_or_default();
+    addrs.extend(route_addresses(port));
     usable_addresses(addrs)
+}
+
+/// O IP que esta máquina usa para sair para a rede (o da rota padrão). O
+/// `connect` de um UDP só escolhe a rota, sem mandar nada; os destinos são os
+/// de documentação (192.0.2.0/24, 2001:db8::/32), que nunca respondem.
+fn route_addresses(port: u16) -> Vec<std::net::SocketAddr> {
+    [("0.0.0.0:0", "192.0.2.1:9"), ("[::]:0", "[2001:db8::1]:9")]
+        .into_iter()
+        .filter_map(|(local, remote)| {
+            let socket = std::net::UdpSocket::bind(local).ok()?;
+            socket.connect(remote).ok()?;
+            let mut addr = socket.local_addr().ok()?;
+            addr.set_port(port);
+            Some(addr)
+        })
+        .collect()
 }
 
 /// Filtra e ordena: sem loopback nem link-local (169.254.x, fe80::), que não
@@ -58,7 +76,7 @@ pub fn status(now: u64) -> Result<MachineStatus, String> {
     let store = open_store()?;
     let data = store.load().map_err(|e| e.to_string())?;
     let port = if data.config.port == 0 { crate::proto::DEFAULT_PORT } else { data.config.port };
-    let invite = data.invite.current_code(now).map(|code| crate::proto::msg::InviteInfo { code, level: data.invite.level, next_rotation: data.invite.next_rotation(now) });
+    let invite = data.invite.current_code(now).map(|code| crate::proto::msg::InviteInfo { code, level: data.invite.level, next_rotation: data.invite.next_rotation(now), confirm: data.invite.confirm });
     Ok(MachineStatus {
         fingerprint: machine_fingerprint().unwrap_or_default(),
         machine_name: hostname(),
@@ -84,5 +102,13 @@ mod tests {
             "127.0.0.1:47800".parse().unwrap(),
         ];
         assert_eq!(usable_addresses(input), vec!["192.168.100.8:47800", "[2804:d56::1]:47800"]);
+    }
+
+    #[test]
+    fn the_route_address_carries_the_service_port_and_is_never_unspecified() {
+        for a in route_addresses(47800) {
+            assert_eq!(a.port(), 47800);
+            assert!(!a.ip().is_unspecified(), "{a}");
+        }
     }
 }

@@ -63,6 +63,13 @@ pub async fn serve(mut listener: Listener, deps: Arc<HostDeps<impl Storage + Sen
     }
 }
 
+/// Recusado: espera o viewer ler o motivo e fechar (até 2 s) antes de soltar
+/// a conexão. Fechar na hora descarta o que ainda não chegou, e o viewer só
+/// veria "conexão perdida" no lugar do motivo.
+async fn despedir<R: tokio::io::AsyncRead + Unpin>(read: &mut R) {
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(2), read_known::<_, Control>(read)).await;
+}
+
 async fn handle(conn: Arc<dyn Connection>, deps: Arc<HostDeps<impl Storage + Send + Sync + 'static>>) -> Result<(), crate::host::HostError> {
     // O viewer abre o controle (bi) primeiro.
     let (mut write, mut read) = conn.accept_bi().await?;
@@ -76,9 +83,30 @@ async fn handle(conn: Arc<dyn Connection>, deps: Arc<HostDeps<impl Storage + Sen
         .await
         .map_err(|e| crate::host::HostError::Denied(e.to_string()))?;
 
-    let Outcome::Granted { peer, grant, mut decoders, .. } = outcome else {
-        return Ok(());
+    let (peer, grant, mut decoders) = match outcome {
+        Outcome::Granted { peer, grant, decoders, .. } => (peer, grant, decoders),
+        Outcome::Denied(reason) => {
+            log::info!("sessão {session_id}: recusada ({reason}) de {}", conn.remote_addr());
+            despedir(&mut read).await;
+            return Ok(());
+        }
+        Outcome::WrongCode => {
+            // Erros seguidos trocam o código (contra quem tenta adivinhar).
+            let trocou = deps.store.update(|d| Ok(d.invite.register_failure(crate::auth::unix_now()))).unwrap_or(false);
+            log::info!("sessão {session_id}: código de convite errado de {}{}", conn.remote_addr(), if trocou { "; código trocado" } else { "" });
+            despedir(&mut read).await;
+            return Ok(());
+        }
     };
+    if grant.via_invite {
+        // O código vale uma vez: quem entrou por ele já usou.
+        if let Err(e) = deps.store.update(|d| {
+            d.invite.consume();
+            Ok(())
+        }) {
+            log::warn!("convite não marcado como usado: {e}");
+        }
+    }
     log::info!("sessão {session_id}: {} ({:?}) de {}", grant.name, grant.level, conn.remote_addr());
     let admin = admin_handler(&deps, &peer, grant.level);
 

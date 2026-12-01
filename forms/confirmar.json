@@ -1,0 +1,78 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmConfirmar",
+    "caption": "Reflex — pedido de acesso",
+    "position": "screen_center",
+    "border_style": "single",
+    "topmost": true,
+    "force_foreground": true,
+    "on_show": "frmConfirmar_show",
+    "on_window_created": "frmConfirmar_window_created",
+    "width": 460,
+    "height": 230,
+    "padding": [24, 20],
+    "children": [
+      {
+        "class": "Label",
+        "name": "lblTituloConfirmar",
+        "text": "Alguém quer acessar esta máquina",
+        "height": 25,
+        "align": "top",
+        "auto_size": true,
+        "font_size": 18,
+        "font_weight": "semibold"
+      },
+      {
+        "class": "Label",
+        "name": "lblPedido",
+        "text": "Convidado — controle total",
+        "wrap": true,
+        "align": "top",
+        "margins": [0, 10, 0, 0],
+        "auto_size": true
+      },
+      {
+        "class": "Label",
+        "name": "lblTempo",
+        "height": 0,
+        "align": "top",
+        "margins": [0, 6, 0, 0],
+        "auto_size": true,
+        "text_color": "text_muted"
+      },
+      {
+        "class": "Layout",
+        "name": "lyBotoes",
+        "height": 36,
+        "align": "bottom",
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnPermitir",
+            "text": "Permitir",
+            "width": 130,
+            "align": "right",
+            "margins": [8, 0, 0, 0],
+            "on_click": "btnPermitir_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnRecusar",
+            "text": "Recusar",
+            "default_button": true,
+            "width": 130,
+            "align": "right",
+            "on_click": "btnRecusar_click"
+          }
+        ]
+      },
+      {
+        "class": "Timer",
+        "name": "tmrTempo",
+        "on_timer": "tmrTempo_timer"
+      }
+    ]
+  }
+}

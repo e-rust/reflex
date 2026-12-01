@@ -25,6 +25,10 @@ const CODE_LEN: usize = 9;
 pub struct InviteState {
     pub enabled: bool,
     pub level: Level,
+    /// Quem entra pelo código espera alguém na máquina clicar Permitir
+    /// (quem compartilha escolhe). Arquivos de antes disso: pergunta.
+    #[serde(default = "sim")]
+    pub confirm: bool,
     seed: [u8; 32],
     /// Início da grade de rotação (Unix s).
     epoch: u64,
@@ -35,20 +39,25 @@ pub struct InviteState {
     failures_index: u64,
 }
 
+fn sim() -> bool {
+    true
+}
+
 impl Default for InviteState {
     fn default() -> Self {
-        Self { enabled: false, level: Level::FullControl, seed: [0; 32], epoch: 0, bumps: 0, failures: 0, failures_index: 0 }
+        Self { enabled: false, level: Level::FullControl, confirm: true, seed: [0; 32], epoch: 0, bumps: 0, failures: 0, failures_index: 0 }
     }
 }
 
 impl InviteState {
     /// Liga o compartilhamento com semente nova (códigos antigos morrem).
-    pub fn enable(&mut self, level: Level, now: u64) {
+    /// Liga com um código novo; `confirm`: quem entrar espera o Permitir daqui.
+    pub fn enable(&mut self, level: Level, confirm: bool, now: u64) {
         // Nunca master por convite.
         let level = if level.is_master() { Level::FullControl } else { level };
         let mut seed = [0u8; 32];
         rand::thread_rng().fill_bytes(&mut seed);
-        *self = Self { enabled: true, level, seed, epoch: now, bumps: 0, failures: 0, failures_index: 0 };
+        *self = Self { enabled: true, level, confirm, seed, epoch: now, bumps: 0, failures: 0, failures_index: 0 };
     }
 
     pub fn disable(&mut self) {
@@ -124,8 +133,19 @@ mod tests {
 
     fn enabled(now: u64) -> InviteState {
         let mut s = InviteState::default();
-        s.enable(Level::View, now);
+        s.enable(Level::View, true, now);
         s
+    }
+
+    #[test]
+    fn old_files_without_the_choice_still_ask() {
+        let mut json = serde_json::to_value(enabled(0)).unwrap();
+        json.as_object_mut().unwrap().remove("confirm");
+        let s: InviteState = serde_json::from_value(json).unwrap();
+        assert!(s.confirm);
+        let mut auto = InviteState::default();
+        auto.enable(Level::View, false, 0);
+        assert!(!auto.confirm);
     }
 
     #[test]
@@ -186,7 +206,7 @@ mod tests {
     #[test]
     fn invite_never_grants_master() {
         let mut s = InviteState::default();
-        s.enable(Level::Master, 0);
+        s.enable(Level::Master, true, 0);
         assert_eq!(s.level, Level::FullControl);
     }
 
@@ -194,7 +214,7 @@ mod tests {
     fn reenabling_kills_previous_codes() {
         let mut s = enabled(0);
         let code = s.current_code(0).unwrap();
-        s.enable(Level::View, 0);
+        s.enable(Level::View, true, 0);
         assert!(!s.matches(&code, 0) || s.current_code(0).unwrap() == code);
         s.disable();
         assert!(!s.matches(&code, 0));

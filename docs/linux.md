@@ -54,7 +54,7 @@ desliga do D-Bus. Por isso:
 | Clipboard | API do Windows (todos os formatos) | host: a do Mutter (`SelectionRead`/`SelectionWrite`); viewer: a do Aylis. Texto e imagem primeiro |
 | Arquivos copiados | arquivos virtuais colados no Explorer | depois (sem equivalente direto) |
 | Processos | serviço (sessão 0) + agente (SYSTEM) + processo do usuário | serviço do **systemd** (root) + agente **como o usuário** da sessão gráfica (precisa do D-Bus dela) |
-| Canal entre processos | pipe nomeado com ACL | socket Unix com dono e permissão, conferindo o par por `SO_PEERCRED` |
+| Canal entre processos | pipe nomeado com ACL | socket Unix `$XDG_RUNTIME_DIR/reflex.sock` (0600, na pasta 0700 da sessão): só o próprio usuário conecta, e vale como o administrador local (os dados são dele) |
 | Segredos em disco | DPAPI | arquivo `0600` do root (máquina) ou do usuário |
 | Pastas | `ProgramData\Reflex`, `%LOCALAPPDATA%\Reflex` | `/var/lib/reflex`, `/var/log/reflex`; `$XDG_CONFIG_HOME/reflex`, `$XDG_STATE_HOME/reflex` |
 | Instalar | `--install`: serviço, firewall, monitor virtual | `--install`: unidade do systemd, `ufw` se estiver ativo, openh264 da Cisco |
@@ -100,7 +100,14 @@ Com o `ufw` ligado, libere a porta 47800 (UDP e TCP).
    teclas, o clipboard de texto e imagem.
 3. **Host no Linux.** Mutter + PipeWire, teclado e mouse pelo Mutter, o
    serviço do systemd e o agente na sessão do usuário, `--install`.
-4. **Pacote.** O Publicar do Aylis gera o `.deb` (e o `.rpm`).
+4. **Pacote.** O Publicar do Aylis gera o `.deb` do pacote `reflex-remoto`
+   (`publish.linux.package`: `/opt/reflex-remoto`, o comando, o atalho no
+   menu e os ícones; o `reflex` do Ubuntu é outro programa); a aba "Esta máquina → Ativar acesso" liga o serviço do
+   usuário. No Windows, o Publicar faz o WSL compilar: o `pipewire` 0.10 não
+   compila com o PipeWire 0.3.48 do Ubuntu 22.04 (o padrão do Aylis), então
+   publique com `AYLIS_WSL_DISTRO` apontando para um Ubuntu com o PipeWire 1.x
+   (`libpipewire-0.3-dev` e `libclang-dev` instalados). Compilado no Ubuntu
+   26.04, o pacote pede a glibc 2.43: roda no 26.04 e mais novos.
 5. **Depois.** Portal (outros ambientes), clipboard completo, arquivos, tela de
    login, VAAPI, servidor sem monitor.
 
@@ -173,10 +180,57 @@ cada abertura; Super+Esc devolve os atalhos ao GNOME.
   Não funcionou: ajustar a janela ao tamanho da tela remota (o
   `client_width`/`client_height` com a janela aberta não muda o tamanho no
   GNOME Wayland; passado à sessão do Aylis).
+- **29/11/2026 — Aylis 0.12.1 pelo crates.io, conferido entre as VMs.** Do
+  Ubuntu: a janela de vídeo agora fica do tamanho da tela remota (o GNOME a
+  maximiza quando ela quase enche a tela; a imagem de 1920x1080 cabe com
+  faixas dos lados), o Super abriu o Iniciar do Windows, o texto digitado
+  chegou no Bloco de Notas, o Ctrl+Z também, e o cursor sobre o texto é o
+  I-beam do Windows. Do Windows (`--probe`): a tecla Windows abriu a visão
+  geral do GNOME, o Esc fechou e o arrasto moveu o cursor do Ubuntu. O GNOME
+  pergunta pelos atalhos a cada abertura (o Reflex rodado sem instalar não
+  tem `.desktop`).
+- **29/11/2026 — Instalado como usuário comum.** O `.deb` do Publicar
+  instalou em `/opt/reflex`, com o atalho no menu (e um na área de trabalho,
+  copiado do menu e marcado como confiável); aberto pelo atalho, "Esta
+  máquina → Ativar acesso" ligou o serviço do usuário e a aba mostrou o ID, o
+  endereço e os usuários, e o "Compartilhar acesso" gerou o código. Faltavam
+  duas coisas, feitas agora: o estado do serviço (o `is-active` diz
+  "inactive" também para a unidade que não existe; vale o `LoadState`) e o
+  canal de configuração no Linux (o socket Unix do agente: antes a aba não
+  conseguia ler nada). Na VM Windows, o setup do NSIS instalou por usuário
+  com o atalho na área de trabalho, e o "Ativar acesso" (com o UAC) pôs o
+  serviço em `C:\Program Files\Reflex`, com as DLLs, o openh264 baixado e o
+  firewall; o Reflex instalado no Ubuntu conectou nela.
+- **29/11/2026 — Entrar pelo código de convite (protocolo 10).** O caminho do
+  convite nunca tinha rodado de ponta a ponta e estava quebrado no host: o
+  código conferido era o "de um futuro distante" (`current_code(u64::MAX/2)`)
+  e não o da tela; o viewer cadastrado-por-chave e não cadastrado ficava
+  esperando o host, e o host o `InviteStart` (agora o host pede com
+  `Control::InviteNeeded` e o viewer sem código desiste com uma mensagem
+  clara); a recusa se perdia no fechamento ("connection lost"); o código não
+  era gasto no uso nem trocava depois de erros; e a confirmação local era um
+  esboço que sempre recusava. Agora: "Compartilhar acesso" escolhe perguntar
+  ou deixar entrar direto, o host pergunta numa janela (`reflex --confirmar`,
+  aberta pelo agente na sessão do usuário; no Windows como o usuário logado),
+  e a aba Conectar tem o campo do código. Conferido na VM Ubuntu com um viewer
+  de identidade nova (`XDG_CONFIG_HOME` limpo) em `127.0.0.1`: com pergunta, a
+  janela apareceu e o Permitir deixou entrar; sem pergunta, entrou direto; o
+  código trocou depois de cada uso; sem código, a mensagem "esta máquina não
+  tem o seu ID cadastrado…".
+- **30/11/2026 — Tecla segurada e o nome do pacote.** Da VM Windows, o
+  Mutter recusava ("Invalid key event") a repetição da tecla segurada: o
+  Windows repete o aperto, e o Mutter não aceita apertar o que já está
+  apertado nem soltar o que não está. O host agora só manda a mudança
+  (conferido com `--probe --tap=0x2A --segurar`: 30 apertos do Shift, nenhuma
+  recusa). E o atalho parou de abrir o Reflex: o Ubuntu tem no universe um
+  pacote `reflex` (um vigia de arquivos, 0.3.1), e a atualização automática
+  trocou o nosso 0.1.0 por ele. O pacote passou a se chamar `reflex-remoto`.
+  A aba "Esta máquina" mostrava `claude-vm:47800` em vez do IP: resolver o
+  próprio nome no Linux dá só o `127.0.1.1` do `/etc/hosts`. O host agora
+  soma o IP da rota de saída (o `connect` de um UDP, que não manda nada), e o
+  botão "Copiar" ao lado leva o endereço para quem vai conectar.
 - **Pendente:** o H.264 no Linux (o openh264 pra Linux: decodificar no viewer
   e codificar no host — hoje só o sem perda), o clipboard (o GNOME não tem o
   *data-control* do Wayland: o do Aylis cai no X11), a tela bloqueada (a
-  sessão aberta antes do bloqueio continua?), a janela do tamanho da tela
-  remota (o Aylis 0.12.1 corrigiu o tamanho e o monitor no Wayland; falta
-  conferir na VM), a escala fracionária (não testada) e o ícone do
+  sessão aberta antes do bloqueio continua?), a escala fracionária (não testada) e o ícone do
   `.desktop` (que também faria o GNOME lembrar a permissão dos atalhos).

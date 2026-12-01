@@ -1,15 +1,14 @@
-//! Cliente síncrono do pipe de configuração (§5.3). A aba "Esta máquina" usa
-//! isto pra falar com o serviço: abre o pipe, manda um [`ConfigRequest`] e lê
-//! o [`ConfigResponse`], com o mesmo enquadramento `u32`+corpo do serviço.
+//! Cliente síncrono do canal de configuração (§5.3). A aba "Esta máquina" usa
+//! isto pra falar com o serviço (no Linux, o agente): abre o pipe nomeado (no
+//! Linux, o socket Unix), manda um [`ConfigRequest`] e lê o
+//! [`ConfigResponse`], com o mesmo enquadramento `u32`+corpo do serviço.
 //!
 //! Síncrono (std) de propósito: roda nas respostas de evento da interface, sem
 //! runtime async. Se o serviço não está instalado/rodando, abrir falha e a aba
 //! mostra "acesso desativado".
 
-use std::fs::OpenOptions;
-use std::io::{Read, Write};
+use std::io::Write;
 
-use crate::platform::paths::CONFIG_PIPE;
 use crate::proto::frame;
 use crate::proto::msg::{AdminRequest, AdminResponse, ConfigRequest, ConfigResponse, MachineStatus};
 
@@ -30,23 +29,29 @@ impl std::fmt::Display for ConfigError {
     }
 }
 
-/// Uma ida e volta no pipe.
-pub fn request(req: &ConfigRequest) -> Result<ConfigResponse, ConfigError> {
-    let mut pipe = OpenOptions::new().read(true).write(true).open(CONFIG_PIPE).map_err(|_| ConfigError::NotRunning)?;
-    let body = frame::encode_body(req).map_err(|e| ConfigError::Protocol(e.to_string()))?;
-    pipe.write_all(&(body.len() as u32).to_le_bytes()).map_err(|e| ConfigError::Io(e.to_string()))?;
-    pipe.write_all(&body).map_err(|e| ConfigError::Io(e.to_string()))?;
-    pipe.flush().map_err(|e| ConfigError::Io(e.to_string()))?;
+/// Windows: o pipe nomeado do serviço.
+#[cfg(windows)]
+fn connect() -> Result<std::fs::File, ConfigError> {
+    std::fs::OpenOptions::new().read(true).write(true).open(crate::platform::paths::CONFIG_PIPE).map_err(|_| ConfigError::NotRunning)
+}
 
-    let mut len = [0u8; 4];
-    pipe.read_exact(&mut len).map_err(|e| ConfigError::Io(e.to_string()))?;
-    let len = u32::from_le_bytes(len) as usize;
-    if len > frame::MAX_FRAME {
-        return Err(ConfigError::Protocol("resposta grande demais".into()));
-    }
-    let mut buf = vec![0u8; len];
-    pipe.read_exact(&mut buf).map_err(|e| ConfigError::Io(e.to_string()))?;
-    frame::decode(&buf).map_err(|e| ConfigError::Protocol(e.to_string()))
+/// Linux: o socket Unix do agente, na pasta da sessão do usuário.
+#[cfg(unix)]
+fn connect() -> Result<std::os::unix::net::UnixStream, ConfigError> {
+    let stream = std::os::unix::net::UnixStream::connect(crate::platform::paths::config_socket()).map_err(|_| ConfigError::NotRunning)?;
+    // O agente responde na hora; sem resposta, a aba não fica esperando para sempre.
+    let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+    Ok(stream)
+}
+
+/// Uma ida e volta no canal de configuração.
+pub fn request(req: &ConfigRequest) -> Result<ConfigResponse, ConfigError> {
+    let mut pipe = connect()?;
+    let out = frame::encode(req).map_err(|e| ConfigError::Protocol(e.to_string()))?;
+    pipe.write_all(&out).map_err(|e| ConfigError::Io(e.to_string()))?;
+    pipe.flush().map_err(|e| ConfigError::Io(e.to_string()))?;
+    let body = frame::read_body_sync(&mut pipe).map_err(|e| ConfigError::Io(e.to_string()))?;
+    frame::decode(&body).map_err(|e| ConfigError::Protocol(e.to_string()))
 }
 
 /// Atalhos tipados.

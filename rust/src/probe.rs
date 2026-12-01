@@ -3,7 +3,8 @@
 //! alguns segundos, mostra quadros/s e resolução e salva o último quadro em
 //! PNG (dá pra conferir o que o host está mostrando, inclusive a tela de login).
 //! Com `--tap=<scancode>` (ou `--win`, a tecla Windows), aperta a tecla no host
-//! depois de 1 s (testa o input, inclusive na tela de bloqueio).
+//! depois de 1 s (testa o input, inclusive na tela de bloqueio). Com `--segurar`,
+//! manda o aperto 30 vezes antes de soltar, como a tecla segurada no Windows.
 //! `--motion` abre/fecha o menu Iniciar (animação curta); `--drag` arrasta um
 //! retângulo de seleção em círculo na área de trabalho — a tela muda sem
 //! parar, então os quadros/s medem o motor e não o conteúdo.
@@ -27,6 +28,7 @@ use crate::identity_store::load_or_create_identity;
 
 pub fn run(all: &[String]) -> Result<(), String> {
     let tap = tap_key(all);
+    let repeats = if all.iter().any(|a| a == "--segurar") { 30 } else { 1 };
     let motion = all.iter().any(|a| a == "--motion");
     let typing = all.iter().any(|a| a == "--typing");
     let drag = all.iter().any(|a| a == "--drag");
@@ -85,13 +87,15 @@ pub fn run(all: &[String]) -> Result<(), String> {
     let run_cmd = all.iter().find_map(|a| a.strip_prefix("--executar=")).map(str::to_string);
     let ctrl_v = all.iter().any(|a| a == "--ctrl-v");
     let numpad = all.iter().any(|a| a == "--numpad");
-    let scenario = Scenario { tap, motion, typing, drag, refine, chroma, desired, late, point, copy, files, paste, run_cmd, ctrl_v, numpad, measure, codec };
+    let scenario = Scenario { tap, repeats, motion, typing, drag, refine, chroma, desired, late, point, copy, files, paste, run_cmd, ctrl_v, numpad, measure, codec };
     rt.block_on(probe(socket, cert, Duration::from_secs(seconds), &out, scenario))
 }
 
 /// O que o probe faz no host enquanto mede.
 struct Scenario {
     tap: Option<(u16, bool)>,
+    /// Quantos apertos antes de soltar o `tap` (mais de 1: a tecla segurada).
+    repeats: u32,
     motion: bool,
     typing: bool,
     drag: bool,
@@ -189,7 +193,7 @@ fn parse_size(text: &str) -> Option<crate::proto::msg::DesiredDisplay> {
 }
 
 async fn probe(socket: std::net::SocketAddr, cert: LocalCert, duration: Duration, out: &str, scenario: Scenario) -> Result<(), String> {
-    let Scenario { tap, motion, typing, drag, refine, chroma, desired, late, point, copy, files, paste, run_cmd, ctrl_v, numpad, mut measure, codec } = scenario;
+    let Scenario { tap, repeats, motion, typing, drag, refine, chroma, desired, late, point, copy, files, paste, run_cmd, ctrl_v, numpad, mut measure, codec } = scenario;
     let verbose = files.is_some() || paste || run_cmd.is_some();
     let mut steps = files.as_deref().map(files_script).unwrap_or_default();
     // --executar=CMD: roda CMD lá pelo Executar (Win+R, cola, Enter).
@@ -327,9 +331,11 @@ async fn probe(socket: std::net::SocketAddr, cert: LocalCert, duration: Duration
             let _ = in_tx.send(crate::proto::msg::Input::Mouse { x, y, buttons: crate::proto::msg::MouseButtons(crate::proto::msg::MouseButtons::LEFT) });
         }
         if let Some((scancode, extended)) = pending.filter(|_| start.elapsed() > Duration::from_secs(1)) {
-            let _ = in_tx.send(crate::proto::msg::Input::Key { scancode, extended, down: true });
+            for _ in 0..repeats {
+                let _ = in_tx.send(crate::proto::msg::Input::Key { scancode, extended, down: true });
+            }
             let _ = in_tx.send(crate::proto::msg::Input::Key { scancode, extended, down: false });
-            println!("tecla 0x{scancode:02X} enviada");
+            println!("tecla 0x{scancode:02X} enviada ({repeats} aperto(s))");
             pending = None;
         }
         match tokio::time::timeout(Duration::from_millis(10), ev_rx.recv()).await {

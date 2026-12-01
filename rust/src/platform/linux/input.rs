@@ -87,12 +87,10 @@ impl InputState {
             }
             Input::Key { scancode, extended, down } => match evdev_key(scancode, extended) {
                 Some(code) => {
-                    if down {
-                        self.keys.insert(code);
-                    } else {
-                        self.keys.remove(&code);
-                    }
-                    vec![Synth::Key(code, down)]
+                    // O Mutter recusa apertar o que já está apertado (a repetição de
+                    // tecla segurada do Windows) e soltar o que não está: só a mudança vai.
+                    let changed = if down { self.keys.insert(code) } else { self.keys.remove(&code) };
+                    if changed { vec![Synth::Key(code, down)] } else { Vec::new() }
                 }
                 None => {
                     log::debug!("tecla sem equivalente no Linux: {scancode:#x} (estendida: {extended})");
@@ -185,5 +183,18 @@ mod tests {
         s.translate(Input::Mouse { x: 0, y: 0, buttons: MouseButtons(MouseButtons::RIGHT) }, m);
         assert_eq!(s.translate(Input::ReleaseAll, m), vec![Synth::Key(29, false), Synth::Button(0x111, false)]);
         assert_eq!(s.release_all(), vec![]);
+    }
+
+    #[test]
+    fn held_key_repeat_and_stray_release_send_nothing() {
+        let mut s = InputState::default();
+        let m = Rect::default();
+        let a = |down| Input::Key { scancode: 0x1E, extended: false, down };
+        assert_eq!(s.translate(a(true), m), vec![Synth::Key(30, true)]);
+        // A repetição da tecla segurada não é outro aperto.
+        assert_eq!(s.translate(a(true), m), vec![]);
+        assert_eq!(s.translate(a(false), m), vec![Synth::Key(30, false)]);
+        // Soltar o que não está apertado (apertou antes de a janela ter o foco).
+        assert_eq!(s.translate(a(false), m), vec![]);
     }
 }

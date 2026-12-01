@@ -253,6 +253,12 @@ impl Form {
     pub fn set_blend_compositor(self, ui: &mut Ui, value: aylis::prelude::FormBlendCompositor) {
         handles::write(ui, self.id, "blend_compositor", PropValue::enum_value(value))
     }
+    pub fn color_output(self, ui: &Ui) -> aylis::prelude::ColorOutput {
+        handles::read_enum::<aylis::prelude::ColorOutput>(ui, self.id, "color_output")
+    }
+    pub fn set_color_output(self, ui: &mut Ui, value: aylis::prelude::ColorOutput) {
+        handles::write(ui, self.id, "color_output", PropValue::enum_value(value))
+    }
     pub fn span_monitors(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "span_monitors").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }

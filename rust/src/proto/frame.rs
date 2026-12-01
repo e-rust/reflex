@@ -54,6 +54,20 @@ pub fn decode<T: DeserializeOwned>(body: &[u8]) -> Result<T, FrameError> {
     postcard::from_bytes(body).map_err(FrameError::Decode)
 }
 
+/// Lê um corpo com o prefixo de tamanho de um leitor síncrono (o canal de
+/// configuração, sem runtime async).
+pub fn read_body_sync<R: std::io::Read>(r: &mut R) -> std::io::Result<Vec<u8>> {
+    let mut len = [0u8; 4];
+    r.read_exact(&mut len)?;
+    let len = u32::from_le_bytes(len) as usize;
+    if len > MAX_FRAME {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, format!("quadro grande demais ({len} bytes)")));
+    }
+    let mut body = vec![0u8; len];
+    r.read_exact(&mut body)?;
+    Ok(body)
+}
+
 pub async fn write_msg<W, T>(w: &mut W, msg: &T) -> Result<(), FrameError>
 where
     W: AsyncWrite + Unpin + ?Sized,
@@ -100,6 +114,16 @@ mod tests {
     use super::*;
     use crate::proto::codec::Codec;
     use crate::proto::msg::{Control, Input, MouseButtons, VideoFrame};
+
+    #[test]
+    fn sync_reader_takes_what_encode_writes_and_refuses_oversized() {
+        let sent = Control::Ping { t_ns: 7 };
+        let bytes = encode(&sent).unwrap();
+        let body = read_body_sync(&mut bytes.as_slice()).unwrap();
+        assert_eq!(decode::<Control>(&body).unwrap(), sent);
+        let huge = ((MAX_FRAME + 1) as u32).to_le_bytes();
+        assert_eq!(read_body_sync(&mut huge.as_slice()).unwrap_err().kind(), std::io::ErrorKind::InvalidData);
+    }
 
     #[tokio::test]
     async fn roundtrip_over_a_pipe() {

@@ -17,6 +17,10 @@ use tokio::sync::mpsc;
 
 use crate::viewer::ViewerError;
 
+/// A máquina não conhece este viewer e ele não trouxe código.
+pub const NAO_CADASTRADO: &str =
+    "esta máquina não tem o seu ID cadastrado: peça a quem está nela o código de convite (Esta máquina → Compartilhar acesso) ou que cadastre o seu ID";
+
 /// Como o viewer entra: pela chave (cadastrado) ou por um código de convite.
 #[derive(Debug, Clone)]
 pub enum Credential {
@@ -86,13 +90,14 @@ pub async fn connect_and_auth(
         return Err(ViewerError::Denied(reason));
     }
 
-    if let Credential::Invite { code } = &cred {
-        prove_invite(&mut w, &mut r, code, &conn.channel_binding()).await?;
-    }
-
-    // Espera o AuthResult (pode vir AwaitingConfirmation antes).
+    // Espera o AuthResult (pode vir antes o pedido do convite, para quem não é
+    // cadastrado lá, e o AwaitingConfirmation).
     let (level, perms) = loop {
         match read_known::<_, Control>(&mut r).await? {
+            Control::InviteNeeded => match &cred {
+                Credential::Invite { code } => prove_invite(&mut w, &mut r, code, &conn.channel_binding()).await?,
+                Credential::Key => return Err(ViewerError::Denied(NAO_CADASTRADO.into())),
+            },
             Control::AwaitingConfirmation => on_await(),
             Control::AuthResult(ar) if ar.ok => break (ar.level.unwrap_or(Level::View), ar.perms),
             Control::AuthResult(ar) => return Err(ViewerError::Denied(ar.reason)),

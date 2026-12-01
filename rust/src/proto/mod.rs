@@ -20,7 +20,10 @@ pub mod perms;
 /// 7: `Control::HostReport`.
 /// 8: `Input::Locks` (Caps/Num/Scroll Lock sincronizados, não como teclas).
 /// 9: `Codec::Lossless` (imagem sem perda) e `Control::MeasureLossless`.
-pub const PROTOCOL_VERSION: u16 = 9;
+/// 10: convite com ou sem pergunta (`SetSharing::confirm`, `InviteInfo::confirm`;
+/// sai o `HostConfig::confirm_invites`) e o host pede o convite
+/// (`Control::InviteNeeded`) a quem não é cadastrado.
+pub const PROTOCOL_VERSION: u16 = 10;
 
 /// Mensagem quando as versões não batem. Pura.
 pub fn version_mismatch(theirs: u16, who: &str) -> Option<String> {

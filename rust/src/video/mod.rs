@@ -36,8 +36,8 @@ use aylis::platform::win::{MessageReply, WindowMessage};
 use geometria::{cursor_pick, desired_for};
 #[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::{
-    HTCLIENT, SIZE_MAXIMIZED, SIZE_RESTORED, WM_EXITSIZEMOVE, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL,
-    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    HTCLIENT, SIZE_MAXIMIZED, SIZE_RESTORED, WM_CHAR, WM_DEADCHAR, WM_EXITSIZEMOVE, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
+    WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SIZE, WM_SYSCHAR, WM_SYSDEADCHAR, WM_SYSKEYDOWN, WM_SYSKEYUP,
 };
 
 /// A forma do cursor remoto como cursor daqui: a imagem e o ponto de clique.
@@ -345,6 +345,11 @@ impl Estado {
                 }
                 return MessageReply::Handled(0);
             }
+            // Os caracteres que o Windows tira dessas teclas: o texto quem faz é a
+            // máquina remota. O winit não pode vê-los sem o aperto que acabou de
+            // ficar aqui: um acento (tecla morta do ABNT2) sem aperto o derruba
+            // (`WM_DEADCHAR`, o `unwrap` do keyboard.rs dele).
+            WM_CHAR | WM_DEADCHAR | WM_SYSCHAR | WM_SYSDEADCHAR => return MessageReply::Handled(0),
             // Entrou na janela: as travas de lá ficam iguais às daqui.
             WM_SETFOCUS => {
                 let _ = self.input.send(janela::locks());

@@ -49,6 +49,10 @@ pub enum Control {
     /// híbrido imagem + vídeo; sai no `HostReport`). No fim do enum: host
     /// antigo pula a mensagem.
     MeasureLossless(bool),
+    /// Host → viewer, depois do Hello: "você não está cadastrado aqui; prove o
+    /// código de convite" (o viewer responde com `InviteStart`, ou desiste se
+    /// não tem código).
+    InviteNeeded,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -433,7 +437,9 @@ pub enum AdminRequest {
     ListSessions,
     Disconnect { session_id: u64 },
     GetLog { since: u64 },
-    SetSharing { enabled: bool, level: Level },
+    /// Liga ou desliga o compartilhamento; `confirm`: quem entrar pelo código
+    /// espera alguém aqui clicar Permitir.
+    SetSharing { enabled: bool, level: Level, confirm: bool },
     GetInvite,
 }
 
@@ -470,8 +476,6 @@ pub struct HostConfig {
     pub allow_clipboard: bool,
     pub allow_files: bool,
     pub allow_invites: bool,
-    /// Convidado só entra depois de alguém clicar Permitir na máquina.
-    pub confirm_invites: bool,
     /// Recusa todos menos o master até este instante (Unix s); 0 = aceita.
     pub paused_until: u64,
     pub notify_sessions: bool,
@@ -488,7 +492,6 @@ impl Default for HostConfig {
             allow_clipboard: true,
             allow_files: true,
             allow_invites: true,
-            confirm_invites: true,
             paused_until: 0,
             notify_sessions: true,
         }
@@ -527,6 +530,8 @@ pub struct InviteInfo {
     pub level: Level,
     /// Unix (s) da próxima troca de código.
     pub next_rotation: u64,
+    /// Quem entrar espera alguém aqui clicar Permitir.
+    pub confirm: bool,
 }
 
 // ---------------------------------------------------------------------------

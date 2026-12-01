@@ -13,6 +13,9 @@ use crate::proto::codec::CodecChoice;
 use crate::proto::msg::{Chroma, Refine, RemoteSize};
 use serde::{Deserialize, Serialize};
 
+/// Quantos endereços a lista das últimas conexões guarda.
+pub const RECENT_MAX: usize = 10;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedHost {
     pub nickname: String,
@@ -32,6 +35,10 @@ pub struct Hosts {
     /// Último endereço que conectou (a aba Conectar abre com ele).
     #[serde(default)]
     pub last_address: Option<String>,
+    /// Os últimos endereços que conectaram, o mais recente primeiro (no
+    /// máximo [`RECENT_MAX`]): a lista que abre no campo de endereço.
+    #[serde(default)]
+    pub recent: Vec<String>,
     /// Nitidez com a tela parada escolhida na aba Conectar.
     #[serde(default)]
     pub refine: Refine,
@@ -181,9 +188,19 @@ impl Hosts {
         }
     }
 
-    /// Guarda `address` como o último que conectou.
+    /// Guarda `address` como o último que conectou: no topo das últimas
+    /// conexões (sem repetir, sem diferenciar maiúsculas).
     pub fn set_last(&mut self, address: &str) {
         self.last_address = Some(address.to_string());
+        self.recent.retain(|a| !a.eq_ignore_ascii_case(address));
+        self.recent.insert(0, address.to_string());
+        self.recent.truncate(RECENT_MAX);
+    }
+
+    /// As últimas conexões, a mais recente primeiro. Um arquivo de antes da
+    /// lista só tem o último endereço: ele vale como a lista.
+    pub fn recent_addresses(&self) -> Vec<String> {
+        if self.recent.is_empty() { self.last_address.iter().cloned().collect() } else { self.recent.clone() }
     }
 
     pub fn load(path: &std::path::Path) -> Self {
@@ -284,6 +301,28 @@ mod tests {
         let back = Hosts::load(&path);
         assert_eq!(back.hosts.len(), 1);
         assert_eq!(back.last_address.as_deref(), Some("192.168.0.5:47800"));
+        assert_eq!(back.recent, ["192.168.0.5:47800"]);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn recent_connections_put_the_latest_first_without_repeats() {
+        let mut hosts = Hosts::default();
+        assert!(hosts.recent_addresses().is_empty());
+        hosts.set_last("a:1");
+        hosts.set_last("b:1");
+        hosts.set_last("A:1");
+        assert_eq!(hosts.recent_addresses(), ["A:1", "b:1"]);
+        for i in 0..20 {
+            hosts.set_last(&format!("h{i}:1"));
+        }
+        assert_eq!(hosts.recent.len(), RECENT_MAX);
+        assert_eq!(hosts.recent[0], "h19:1");
+    }
+
+    #[test]
+    fn an_old_file_lists_its_last_address() {
+        let hosts: Hosts = serde_json::from_str(r#"{"hosts":[],"last_address":"10.0.0.2:47800"}"#).unwrap();
+        assert_eq!(hosts.recent_addresses(), ["10.0.0.2:47800"]);
     }
 }

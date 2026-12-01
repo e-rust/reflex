@@ -50,7 +50,7 @@ pub fn handle<S: Storage>(file: &SignedFile<S>, actor: &Actor, sessions: &dyn Se
         AdminRequest::GetConfig => file.load().map(|d| AdminResponse::Config(d.config)),
         AdminRequest::GetLog { since } => file.load().map(|d| AdminResponse::Log(d.log.into_iter().filter(|e| e.time >= since).collect())),
         AdminRequest::GetInvite => file.load().map(|d| {
-            AdminResponse::Invite(d.invite.current_code(now).map(|code| InviteInfo { code, level: d.invite.level, next_rotation: d.invite.next_rotation(now) }))
+            AdminResponse::Invite(d.invite.current_code(now).map(|code| InviteInfo { code, level: d.invite.level, next_rotation: d.invite.next_rotation(now), confirm: d.invite.confirm }))
         }),
         AdminRequest::ListSessions => Ok(AdminResponse::Sessions(sessions.list())),
 
@@ -83,13 +83,14 @@ pub fn handle<S: Storage>(file: &SignedFile<S>, actor: &Actor, sessions: &dyn Se
             d.log(now, &by, "alterou a configuração");
             Ok(AdminResponse::Ok)
         }),
-        AdminRequest::SetSharing { enabled, level } => file.update(|d| {
+        AdminRequest::SetSharing { enabled, level, confirm } => file.update(|d| {
             if enabled {
                 if !d.config.allow_invites {
                     return Err(StoreError::NotAllowed("convites estão desligados nesta máquina"));
                 }
-                d.invite.enable(level, now);
-                d.log(now, &by, format!("ligou o compartilhar acesso ({level:?})"));
+                d.invite.enable(level, confirm, now);
+                let como = if confirm { "pergunta antes" } else { "entra direto" };
+                d.log(now, &by, format!("ligou o compartilhar acesso ({level:?}, {como})"));
             } else {
                 d.invite.disable();
                 d.log(now, &by, "desligou o compartilhar acesso");
@@ -157,11 +158,12 @@ mod tests {
     #[test]
     fn local_user_can_share_access_and_read_the_code() {
         let f = file();
-        assert_eq!(handle(&f, &Actor::LocalUser, &NoSessions, AdminRequest::SetSharing { enabled: true, level: Level::View }, 0), AdminResponse::Ok);
+        assert_eq!(handle(&f, &Actor::LocalUser, &NoSessions, AdminRequest::SetSharing { enabled: true, level: Level::View, confirm: false }, 0), AdminResponse::Ok);
         let AdminResponse::Invite(Some(inv)) = handle(&f, &Actor::LocalUser, &NoSessions, AdminRequest::GetInvite, 10) else { panic!() };
         assert_eq!(inv.level, Level::View);
+        assert!(!inv.confirm);
         assert_eq!(inv.code.len(), 11);
-        handle(&f, &Actor::LocalUser, &NoSessions, AdminRequest::SetSharing { enabled: false, level: Level::View }, 20);
+        handle(&f, &Actor::LocalUser, &NoSessions, AdminRequest::SetSharing { enabled: false, level: Level::View, confirm: true }, 20);
         assert_eq!(handle(&f, &Actor::LocalUser, &NoSessions, AdminRequest::GetInvite, 30), AdminResponse::Invite(None));
     }
 
@@ -170,7 +172,7 @@ mod tests {
         let f = file();
         let cfg = HostConfig { allow_invites: false, ..HostConfig::default() };
         handle(&f, &Actor::LocalAdmin, &NoSessions, AdminRequest::SetConfig(cfg), 0);
-        let r = handle(&f, &Actor::LocalUser, &NoSessions, AdminRequest::SetSharing { enabled: true, level: Level::View }, 0);
+        let r = handle(&f, &Actor::LocalUser, &NoSessions, AdminRequest::SetSharing { enabled: true, level: Level::View, confirm: true }, 0);
         assert!(matches!(r, AdminResponse::Err(_)));
     }
 

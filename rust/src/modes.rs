@@ -37,17 +37,31 @@ pub fn main() {
             }
         }
         Some("--admin") => report(admin::run(&args[1..])),
+        // A pergunta "deixar entrar?" que o agente abre na sessão do usuário.
+        Some("--confirmar") => {
+            logger::init("ui", false);
+            release_own_console();
+            match crate::confirmacao::ler(&args[1..]) {
+                Ok(pedido) => {
+                    crate::confirmacao::definir(pedido);
+                    run_confirmar()
+                }
+                Err(e) => report(Err(e)),
+            }
+        }
         Some("--help") | Some("-h") => {
             print_help();
             0
         }
-        None => {
+        // Sem modo, a janela. Os `--aylis-…` são da IDE (o Executar passa a porta
+        // do canal de desenvolvimento) e o próprio Aylis os lê.
+        m if m.is_none_or(|m| m.starts_with("--aylis-")) => {
             logger::init("ui", false);
             release_own_console();
             run_interface()
         }
-        Some(other) => {
-            eprintln!("modo desconhecido: {other}");
+        other => {
+            eprintln!("modo desconhecido: {}", other.unwrap_or_default());
             print_help();
             2
         }
@@ -74,7 +88,11 @@ fn host_mode(mode: &str, args: &[String]) -> i32 {
             logger::init("user", false);
             user::run()
         }
-        "--install" => report(install::install()),
+        "--install" => {
+            // O "Ativar acesso" roda isto elevado e sem janela: o motivo de uma falha fica no log.
+            logger::init("install", true);
+            report(install::install())
+        }
         "--uninstall" => report(install::uninstall()),
         "--add-user" => report(cli::add_user(args)),
         "--status" => report(cli::status()),
@@ -132,10 +150,27 @@ fn run_interface() -> i32 {
     }
 }
 
+/// Só a janela de pergunta (ela é o form principal) até responderem; sai
+/// com a resposta ([`crate::confirmacao::codigo_de_saida`]).
+fn run_confirmar() -> i32 {
+    let rodou = crate::app().and_then(|mut app| {
+        let form = crate::generated::FrmConfirmar::create(&mut app.ui)?;
+        app.main_form = form;
+        app.ui.set_main_form(form);
+        app.run()
+    });
+    if let Err(e) = rodou {
+        log::error!("pergunta: {e}");
+        return 1;
+    }
+    crate::confirmacao::codigo_de_saida()
+}
+
 fn report(r: Result<(), String>) -> i32 {
     match r {
         Ok(()) => 0,
         Err(e) => {
+            log::error!("{e}");
             eprintln!("erro: {e}");
             1
         }

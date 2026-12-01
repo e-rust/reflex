@@ -17,6 +17,7 @@ pub mod viewer;
 
 mod addr;
 mod configclient;
+mod confirmacao;
 mod escolha;
 mod identity;
 mod maquina;
@@ -40,7 +41,7 @@ mod install_linux;
 
 // Só do host do Windows: o serviço (sessão 0), o processo do usuário, o pipe
 // de configuração, a instalação e o monitor virtual.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 mod config_pipe;
 #[cfg(windows)]
 mod install;

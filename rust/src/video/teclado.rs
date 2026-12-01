@@ -17,30 +17,54 @@ use crate::proto::msg::Input;
 use tokio::sync::mpsc::UnboundedSender;
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, GetForegroundWindow, SetWindowsHookExW, UnhookWindowsHookEx, HC_ACTION, HHOOK, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, LLKHF_UP, WH_KEYBOARD_LL,
+    CallNextHookEx, GetForegroundWindow, GetMessageW, PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, LLKHF_UP, MSG,
+    WH_KEYBOARD_LL, WM_QUIT,
 };
 
 /// Pra onde vão as teclas: cada janela de vídeo aberta (só a que está em foco
 /// recebe) e o canal de input da conexão dela.
 static TARGETS: Mutex<Vec<(isize, UnboundedSender<Input>)>> = Mutex::new(Vec::new());
 
-/// Enquanto existir, o gancho está ativo pra janela `hwnd` (instale e mantenha
-/// na thread da interface — o gancho só roda enquanto ela processa mensagens).
-/// Com várias janelas, cada uma tem o seu; o primeiro que acha a janela em foco
-/// engole a tecla, e os outros nem a veem.
+/// Enquanto existir, o gancho está ativo pra janela `hwnd`. Com várias janelas,
+/// cada uma tem o seu; o primeiro que acha a janela em foco engole a tecla, e
+/// os outros nem a veem.
+///
+/// O gancho roda numa thread só dele, com o próprio laço de mensagens. Na
+/// thread da tela, ocupada desenhando o vídeo, ele demorava a responder: o
+/// Windows então passa a tecla adiante e, do Windows 7 em diante, tira o gancho
+/// sem avisar — a tecla Windows voltava a abrir o Iniciar daqui, e um acento
+/// chegava à janela como mensagem (que derrubava o winit).
 pub struct KeyboardHook {
-    hook: HHOOK,
+    thread: Option<std::thread::JoinHandle<()>>,
+    thread_id: u32,
     hwnd: isize,
 }
 
 impl KeyboardHook {
     pub fn install(hwnd: isize, input: UnboundedSender<Input>) -> Option<Self> {
         TARGETS.lock().ok()?.push((hwnd, input));
-        let hinst = unsafe { GetModuleHandleW(None) }.ok()?;
-        match unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_proc), Some(hinst.into()), 0) } {
-            Ok(hook) => Some(Self { hook, hwnd }),
-            Err(_) => {
+        let (pronto, instalado) = std::sync::mpsc::channel();
+        let thread = std::thread::Builder::new().name("teclado".into()).spawn(move || {
+            let hinst = unsafe { GetModuleHandleW(None) }.ok();
+            let hook = hinst.and_then(|h| unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_proc), Some(h.into()), 0) }.ok());
+            let _ = pronto.send(hook.map(|_| unsafe { GetCurrentThreadId() }));
+            let Some(hook) = hook else { return };
+            // O gancho só é chamado enquanto esta thread espera mensagens; o
+            // `WM_QUIT` do `drop` encerra.
+            let mut msg = MSG::default();
+            while unsafe { GetMessageW(&mut msg, None, 0, 0) }.0 > 0 {}
+            unsafe {
+                let _ = UnhookWindowsHookEx(hook);
+            }
+        });
+        match (thread, instalado.recv().ok().flatten()) {
+            (Ok(thread), Some(thread_id)) => Some(Self { thread: Some(thread), thread_id, hwnd }),
+            (thread, _) => {
+                if let Ok(t) = thread {
+                    let _ = t.join();
+                }
                 forget(hwnd);
                 None
             }
@@ -51,7 +75,10 @@ impl KeyboardHook {
 impl Drop for KeyboardHook {
     fn drop(&mut self) {
         unsafe {
-            let _ = UnhookWindowsHookEx(self.hook);
+            let _ = PostThreadMessageW(self.thread_id, WM_QUIT, WPARAM(0), LPARAM(0));
+        }
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
         }
         forget(self.hwnd);
     }
@@ -115,5 +142,15 @@ mod tests {
         // Num Lock (que o gancho marca como estendida) e Caps Lock: só o estado vai.
         assert_eq!(key_from_hook(0x90, 0x45, LLKHF_EXTENDED.0), None);
         assert_eq!(key_from_hook(0x14, 0x3A, 0), None);
+    }
+
+    #[test]
+    fn the_hook_lives_on_its_own_thread_and_leaves_cleanly() {
+        let (input, _teclas) = tokio::sync::mpsc::unbounded_channel();
+        let hook = KeyboardHook::install(0x1234, input).expect("o gancho instala");
+        assert!(TARGETS.lock().unwrap().iter().any(|(h, _)| *h == 0x1234));
+        // Soltar encerra a thread (o `WM_QUIT`) sem travar e tira a janela da lista.
+        drop(hook);
+        assert!(!TARGETS.lock().unwrap().iter().any(|(h, _)| *h == 0x1234));
     }
 }

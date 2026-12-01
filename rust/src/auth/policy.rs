@@ -75,7 +75,8 @@ pub fn decide(store: &StoreData, peer: &AccessId, invite_proven: bool, now: u64)
         name: format!("Convidado {}", &peer.to_string()[..4]),
         level,
         perms: mask(level.default_perms()),
-        needs_confirmation: cfg.confirm_invites,
+        // Quem compartilhou escolheu: perguntar aqui ou deixar entrar direto.
+        needs_confirmation: store.invite.confirm,
         via_invite: true,
     })
 }
@@ -141,7 +142,7 @@ mod tests {
     #[test]
     fn invite_grants_invite_level_with_confirmation() {
         let mut s = store();
-        s.invite.enable(Level::View, 0);
+        s.invite.enable(Level::View, true, 0);
         let g = decide(&s, &id(9), true, 0).unwrap();
         assert!(g.via_invite);
         assert_eq!(g.level, Level::View);
@@ -150,10 +151,19 @@ mod tests {
     }
 
     #[test]
+    fn sharing_without_asking_lets_the_guest_in_directly() {
+        let mut s = store();
+        s.invite.enable(Level::FullControl, false, 0);
+        let g = decide(&s, &id(9), true, 0).unwrap();
+        assert!(g.via_invite && !g.needs_confirmation);
+        assert_eq!(g.level, Level::FullControl);
+    }
+
+    #[test]
     fn invite_refused_when_sharing_off_or_invites_disabled() {
         let mut s = store();
         assert_eq!(decide(&s, &id(9), true, 0), Err(Denied::InvitesDisabled));
-        s.invite.enable(Level::View, 0);
+        s.invite.enable(Level::View, true, 0);
         s.config.allow_invites = false;
         assert_eq!(decide(&s, &id(9), true, 0), Err(Denied::InvitesDisabled));
     }
@@ -161,7 +171,7 @@ mod tests {
     #[test]
     fn registered_user_entering_with_invite_keeps_own_level() {
         let mut s = store();
-        s.invite.enable(Level::View, 0);
+        s.invite.enable(Level::View, true, 0);
         assert_eq!(decide(&s, &id(2), true, 0).unwrap().level, Level::FullControl);
     }
 }

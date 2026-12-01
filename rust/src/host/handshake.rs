@@ -34,6 +34,8 @@ pub struct Env<'a> {
 pub enum Outcome {
     Granted { peer: AccessId, grant: Grant, session_id: u64, decoders: Vec<crate::proto::codec::CodecCap> },
     Denied(String),
+    /// Código de convite errado (conta para trocar o código depois de alguns).
+    WrongCode,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -77,18 +79,17 @@ where
     let peer = AccessId::of_cert(peer_cert);
     let registered = env.store.find(&peer).is_some();
 
-    // 2/3. Convite (SPAKE2) só pra quem não é cadastrado.
+    // 2/3. Convite (SPAKE2) só pra quem não é cadastrado: o host pede, e o
+    // viewer sem código desiste (sem ficar esperando um pelo outro).
     let invite_proven = if registered {
         false
     } else {
-        match prove_invite(write, read, &env.store.invite, &env.binding).await? {
-            Some(true) => true,
-            Some(false) => {
-                write_msg(write, &Control::AuthResult(AuthResult::denied("código de acesso incorreto"))).await?;
-                return Ok(Outcome::Denied("código incorreto".into()));
-            }
-            None => false,
+        write_msg(write, &Control::InviteNeeded).await?;
+        if !prove_invite(write, read, &env.store.invite, &env.binding, env.now).await? {
+            write_msg(write, &Control::AuthResult(AuthResult::denied("código de convite incorreto (ou vencido: ele troca a cada 10 min)"))).await?;
+            return Ok(Outcome::WrongCode);
         }
+        true
     };
 
     // 4. Política.
@@ -117,9 +118,9 @@ where
     Ok(Outcome::Granted { peer, grant, session_id: next_session_id, decoders })
 }
 
-/// SPAKE2 do lado do host. `Ok(None)` = o viewer nem tentou convite (não é
-/// cadastrado e não mandou `InviteStart`); `Ok(Some(ok))` = tentou.
-async fn prove_invite<S, R>(write: &mut S, read: &mut R, invite: &InviteState, binding: &[u8]) -> Result<Option<bool>, HandshakeError>
+/// SPAKE2 do lado do host, com o código de agora (`now`): `Ok(true)` se o
+/// viewer provou o mesmo código. Ele sem código fecha a conexão (vira `Err`).
+async fn prove_invite<S, R>(write: &mut S, read: &mut R, invite: &InviteState, binding: &[u8], now: u64) -> Result<bool, HandshakeError>
 where
     S: AsyncWrite + Unpin,
     R: AsyncRead + Unpin,
@@ -131,19 +132,19 @@ where
     };
     // O código atual do host; se o compartilhar está desligado, usa um código
     // impossível pra manter o protocolo simétrico (vai falhar de qualquer jeito).
-    let code = invite.current_code(u64::MAX / 2).unwrap_or_default();
+    let code = invite.current_code(now).unwrap_or_default();
     let (pake, host_msg) = Pake::start(&code, Role::Host);
     write_msg(write, &Control::InviteReply { spake: host_msg }).await?;
     let confirmed = match pake.finish(&viewer_msg, binding) {
         Ok(c) => c,
-        Err(_) => return Ok(Some(false)),
+        Err(_) => return Ok(false),
     };
     write_msg(write, &Control::InviteConfirm { mac: confirmed.my_proof() }).await?;
     let peer_confirm = match read_known::<_, Control>(read).await? {
         Control::InviteConfirm { mac } => mac,
         other => return Err(HandshakeError::Unexpected(control_name(&other), "InviteConfirm")),
     };
-    Ok(Some(confirmed.verify_peer(&peer_confirm)))
+    Ok(confirmed.verify_peer(&peer_confirm))
 }
 
 #[cfg(test)]
@@ -183,6 +184,8 @@ mod tests {
                 write_msg(&mut w, &Control::Hello(hello())).await.unwrap();
                 let _: Control = read_known(&mut r).await.unwrap(); // Hello do host
                 if !registered {
+                    // O host pede o convite a quem não é cadastrado.
+                    assert!(matches!(read_known::<_, Control>(&mut r).await.unwrap(), Control::InviteNeeded));
                     let code = invite_code.clone().unwrap_or_default();
                     let (pake, msg) = VPake::start(&code, VRole::Viewer);
                     write_msg(&mut w, &Control::InviteStart { spake: msg }).await.unwrap();
@@ -232,10 +235,21 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_code_shown_now_is_the_one_accepted_and_not_one_from_the_future() {
+        let mut store = store_with(&[]);
+        store.invite.enable(Level::View, false, 100);
+        // O `now` do teste é 100: o código de daqui a uma hora já é outro.
+        let later = store.invite.current_code(100 + 3600).unwrap();
+        let (outcome, _) = exchange(store, vec![51], plain_viewer([7u8; 32], Some(later), false), false).await;
+        assert!(matches!(outcome, Outcome::WrongCode), "{outcome:?}");
+    }
+
+    #[tokio::test]
     async fn correct_invite_grants_access() {
         let mut store = store_with(&[]);
-        store.invite.enable(Level::View, 100);
-        let code = store.invite.current_code(u64::MAX / 2).unwrap();
+        store.invite.enable(Level::View, true, 100);
+        // O código que a tela mostra agora (o `now` do teste é 100).
+        let code = store.invite.current_code(100).unwrap();
         let (outcome, ar) = exchange(store, vec![50], plain_viewer([7u8; 32], Some(code), false), true).await;
         assert!(matches!(outcome, Outcome::Granted { .. }), "{outcome:?}");
         assert!(ar.ok && ar.level == Some(Level::View));
@@ -244,10 +258,10 @@ mod tests {
     #[tokio::test]
     async fn wrong_invite_code_is_denied() {
         let mut store = store_with(&[]);
-        store.invite.enable(Level::View, 100);
+        store.invite.enable(Level::View, true, 100);
         let (outcome, ar) = exchange(store, vec![50], plain_viewer([7u8; 32], Some("000-000-000".into()), false), false).await;
-        assert!(matches!(outcome, Outcome::Denied(_)));
-        assert!(!ar.ok);
+        assert!(matches!(outcome, Outcome::WrongCode));
+        assert!(!ar.ok && ar.reason.contains("incorreto"));
     }
 
     #[tokio::test]

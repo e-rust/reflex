@@ -49,8 +49,12 @@ async fn serve() -> Result<(), String> {
     // Linux: a sessão do Mutter abre já (no login a tela está desbloqueada; com
     // ela bloqueada o GNOME não deixaria) e fica aberta.
     #[cfg(target_os = "linux")]
-    if let Err(e) = crate::platform::mutter::shared() {
-        log::warn!("sessão de acesso remoto: {e} (tenta de novo na 1ª conexão)");
+    {
+        if let Err(e) = crate::platform::mutter::shared() {
+            log::warn!("sessão de acesso remoto: {e} (tenta de novo na 1ª conexão)");
+        }
+        // A aba "Esta máquina" fala com o agente (no Windows, com o serviço).
+        std::thread::spawn(crate::config_pipe::serve);
     }
     let cert = machine_cert()?;
     let store = open_store()?;
@@ -65,11 +69,14 @@ async fn serve() -> Result<(), String> {
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         encoders: caps::encoders().iter().map(|c| c.cap).collect(),
         monitors: Arc::new(crate::host::screen::monitors),
-        // A confirmação do usuário local é pedida ao processo --user (pipe);
-        // sem ele (tela de login), nega por segurança.
-        confirm: Arc::new(|_grant| {
+        // A confirmação do usuário local: a janela de pergunta na sessão dele
+        // (`--confirmar`, numa thread: espera a resposta). Sem ninguém, nega.
+        confirm: Arc::new(|grant| {
             let (tx, rx) = tokio::sync::oneshot::channel();
-            let _ = tx.send(false);
+            let pedido = crate::confirmacao::Pedido { nome: grant.name, nivel: grant.level };
+            std::thread::spawn(move || {
+                let _ = tx.send(crate::confirmacao::perguntar(&pedido));
+            });
             rx
         }),
         next_session_id: Arc::new(AtomicU64::new(0)),

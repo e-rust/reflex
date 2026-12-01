@@ -4,9 +4,9 @@
 
 use windows::core::PCWSTR;
 use windows::Win32::System::Services::{
-    CloseServiceHandle, ControlService, CreateServiceW, DeleteService, OpenSCManagerW, OpenServiceW, QueryServiceStatus, StartServiceW, SC_HANDLE, SC_MANAGER_ALL_ACCESS, SC_MANAGER_CONNECT,
-    SERVICE_ALL_ACCESS, SERVICE_AUTO_START, SERVICE_CONTROL_STOP, SERVICE_ERROR_NORMAL, SERVICE_QUERY_STATUS, SERVICE_RUNNING, SERVICE_START, SERVICE_STATUS, SERVICE_STOP, SERVICE_STOPPED,
-    SERVICE_WIN32_OWN_PROCESS,
+    ChangeServiceConfigW, CloseServiceHandle, ControlService, CreateServiceW, DeleteService, OpenSCManagerW, OpenServiceW, QueryServiceStatus, StartServiceW, ENUM_SERVICE_TYPE, SC_HANDLE,
+    SC_MANAGER_ALL_ACCESS, SC_MANAGER_CONNECT, SERVICE_ALL_ACCESS, SERVICE_AUTO_START, SERVICE_CHANGE_CONFIG, SERVICE_CONTROL_STOP, SERVICE_ERROR, SERVICE_ERROR_NORMAL, SERVICE_NO_CHANGE,
+    SERVICE_QUERY_STATUS, SERVICE_RUNNING, SERVICE_START, SERVICE_START_TYPE, SERVICE_STATUS, SERVICE_STOP, SERVICE_STOPPED, SERVICE_WIN32_OWN_PROCESS,
 };
 
 use crate::platform::wide;
@@ -64,12 +64,29 @@ pub fn state() -> ServiceState {
 /// Instala o serviço apontando pra `exe --service` (início automático). Admin.
 pub fn install(exe: &std::path::Path) -> Result<(), String> {
     let mgr = open_manager(SC_MANAGER_ALL_ACCESS)?;
-    if open_service(&mgr, SERVICE_QUERY_STATUS)?.is_some() {
-        return Ok(()); // já instalado
+    let bin = wide(&format!("\"{}\" --service", exe.display()));
+    if let Some(svc) = open_service(&mgr, SERVICE_CHANGE_CONFIG)? {
+        // Já instalado: aponta para o exe desta instalação (pode ter mudado de pasta).
+        let none = SERVICE_NO_CHANGE;
+        return unsafe {
+            ChangeServiceConfigW(
+                svc.0,
+                ENUM_SERVICE_TYPE(none),
+                SERVICE_START_TYPE(none),
+                SERVICE_ERROR(none),
+                PCWSTR(bin.as_ptr()),
+                PCWSTR::null(),
+                None,
+                PCWSTR::null(),
+                PCWSTR::null(),
+                PCWSTR::null(),
+                PCWSTR::null(),
+            )
+        }
+        .map_err(|e| e.message());
     }
     let name = wide(SERVICE_NAME);
     let display = wide(SERVICE_DISPLAY);
-    let bin = wide(&format!("\"{}\" --service", exe.display()));
     let svc = unsafe {
         CreateServiceW(
             mgr.0,

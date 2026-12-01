@@ -1,1 +1,1 @@
-{"principal":["Button","ComboBox","Edit","Form","Label","Layout","ListView","TabControl","TabItem"],"video":["Form","FrameView","Image","KeyboardCapture","Layout","Timer"]}
+{"confirmar":["Button","Form","Label","Layout","Timer"],"principal":["Button","CheckBox","ComboBox","Edit","Form","Label","Layout","ListBox","ListView","Popover","TabControl","TabItem"],"video":["Form","FrameView","Image","KeyboardCapture","Layout","Timer"]}

@@ -1,10 +1,19 @@
 {
   "revisions": {
+    "frmConfirmar.btnPermitir_click": 1,
+    "frmConfirmar.btnRecusar_click": 1,
+    "frmConfirmar.frmConfirmar_show": 1,
+    "frmConfirmar.frmConfirmar_window_created": 1,
+    "frmConfirmar.tmrTempo_timer": 1,
+    "frmPrincipal.btnAtivar_click": 1,
     "frmPrincipal.btnAtualizar_click": 1,
-    "frmPrincipal.btnCompartilhar_click": 1,
-    "frmPrincipal.btnConectar_click": 2,
-    "frmPrincipal.btnCopiarId_click": 1,
+    "frmPrincipal.btnCompartilhar_click": 2,
+    "frmPrincipal.btnConectar_click": 3,
+    "frmPrincipal.btnCopiarEnderecos_click": 1,
+    "frmPrincipal.btnCopiarId_click": 2,
+    "frmPrincipal.edtEndereco_click": 2,
     "frmPrincipal.frmPrincipal_show": 2,
+    "frmPrincipal.lstRecentes_change": 1,
     "frmVideo.frmVideo_activate": 1,
     "frmVideo.frmVideo_close": 2,
     "frmVideo.frmVideo_deactivate": 1,
@@ -25,11 +34,20 @@
   "languages": {
     "rust": {
       "bindings": {
+        "frmConfirmar/btnPermitir.on_click": "btnPermitir_click",
+        "frmConfirmar/btnRecusar.on_click": "btnRecusar_click",
+        "frmConfirmar/frmConfirmar.on_show": "frmConfirmar_show",
+        "frmConfirmar/frmConfirmar.on_window_created": "frmConfirmar_window_created",
+        "frmConfirmar/tmrTempo.on_timer": "tmrTempo_timer",
+        "frmPrincipal/btnAtivar.on_click": "btnAtivar_click",
         "frmPrincipal/btnAtualizar.on_click": "btnAtualizar_click",
         "frmPrincipal/btnCompartilhar.on_click": "btnCompartilhar_click",
         "frmPrincipal/btnConectar.on_click": "btnConectar_click",
+        "frmPrincipal/btnCopiarEnderecos.on_click": "btnCopiarEnderecos_click",
         "frmPrincipal/btnCopiarId.on_click": "btnCopiarId_click",
+        "frmPrincipal/edtEndereco.on_click": "edtEndereco_click",
         "frmPrincipal/frmPrincipal.on_show": "frmPrincipal_show",
+        "frmPrincipal/lstRecentes.on_change": "lstRecentes_change",
         "frmVideo/frmVideo.on_activate": "frmVideo_activate",
         "frmVideo/frmVideo.on_close": "frmVideo_close",
         "frmVideo/frmVideo.on_deactivate": "frmVideo_deactivate",
@@ -48,25 +66,61 @@
         "frmVideo/tmrVideo.on_timer": "tmrVideo_timer"
       },
       "handlers": {
+        "frmConfirmar.btnPermitir_click": {
+          "hash": "v2:2b72b9b4ae392d4d",
+          "seen": 1
+        },
+        "frmConfirmar.btnRecusar_click": {
+          "hash": "v2:67cc0c1eb534d928",
+          "seen": 1
+        },
+        "frmConfirmar.frmConfirmar_show": {
+          "hash": "v2:d127e623115b540e",
+          "seen": 1
+        },
+        "frmConfirmar.frmConfirmar_window_created": {
+          "hash": "v2:7a4dd0019969550f",
+          "seen": 1
+        },
+        "frmConfirmar.tmrTempo_timer": {
+          "hash": "v2:104cf419305a8772",
+          "seen": 1
+        },
+        "frmPrincipal.btnAtivar_click": {
+          "hash": "v2:7b6fa4f1c9f2f9b5",
+          "seen": 1
+        },
         "frmPrincipal.btnAtualizar_click": {
           "hash": "v2:34ef6b9b44c99901",
           "seen": 1
         },
         "frmPrincipal.btnCompartilhar_click": {
-          "hash": "v2:2cfb42d6fba30262",
-          "seen": 1
-        },
-        "frmPrincipal.btnConectar_click": {
-          "hash": "v2:9d3d515a25faf163",
+          "hash": "v2:ff69508cd643ca41",
           "seen": 2
         },
-        "frmPrincipal.btnCopiarId_click": {
-          "hash": "v2:ae6181c42acb5100",
+        "frmPrincipal.btnConectar_click": {
+          "hash": "v2:dc5bcdb1c19da51b",
+          "seen": 3
+        },
+        "frmPrincipal.btnCopiarEnderecos_click": {
+          "hash": "v2:11768b97a1f33b88",
           "seen": 1
+        },
+        "frmPrincipal.btnCopiarId_click": {
+          "hash": "v2:ce8cea97adca05fd",
+          "seen": 2
+        },
+        "frmPrincipal.edtEndereco_click": {
+          "hash": "v2:c63e4a6cacbd4b69",
+          "seen": 2
         },
         "frmPrincipal.frmPrincipal_show": {
           "hash": "v2:a8ddfa649ce1cffa",
           "seen": 2
+        },
+        "frmPrincipal.lstRecentes_change": {
+          "hash": "v2:08f405c7ac7916fe",
+          "seen": 1
         },
         "frmVideo.frmVideo_activate": {
           "hash": "v2:217e004de1725d8f",
@@ -136,24 +190,33 @@
     }
   },
   "components": [
+    "btnAtivar",
     "btnAtualizar",
     "btnCompartilhar",
     "btnConectar",
+    "btnCopiarEnderecos",
     "btnCopiarId",
+    "btnPermitir",
+    "btnRecusar",
+    "chkPerguntar",
     "cmbClipboard",
     "cmbCor",
     "cmbCursor",
     "cmbEscala",
     "cmbNitidez",
     "cmbResolucao",
+    "edtCodigo",
     "edtEndereco",
     "edtMeuId",
+    "frmConfirmar",
     "frmPrincipal",
     "frmVideo",
     "fvTela",
     "imgCursor",
     "kcTeclado",
+    "lblAtivar",
     "lblClipboard",
+    "lblCodigo",
     "lblConvite",
     "lblCor",
     "lblCursor",
@@ -164,27 +227,36 @@
     "lblMeuId",
     "lblNitidez",
     "lblOpcoes",
+    "lblPedido",
     "lblResolucao",
     "lblServico",
     "lblStatus",
+    "lblTempo",
     "lblTituloConectar",
+    "lblTituloConfirmar",
     "lblTituloMaquina",
     "lblUsuarios",
+    "lstRecentes",
     "lvUsuarios",
+    "lyAtivar",
+    "lyBotoes",
     "lyClipboard",
     "lyCompartilhar",
     "lyCor",
     "lyCursor",
     "lyEndereco",
+    "lyEnderecos",
     "lyEscala",
     "lyMeuId",
     "lyNitidez",
     "lyResolucao",
     "lyTituloMaquina",
     "lyVideo",
+    "popRecentes",
     "tabConectar",
     "tabMaquina",
     "tabPrincipal",
+    "tmrTempo",
     "tmrVideo"
   ]
 }

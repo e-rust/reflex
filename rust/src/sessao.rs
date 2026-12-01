@@ -70,6 +70,11 @@ pub fn last_address() -> String {
     Hosts::load(&hosts_file()).last_address.unwrap_or_default()
 }
 
+/// As últimas conexões, a mais recente primeiro.
+pub fn recent_addresses() -> Vec<String> {
+    Hosts::load(&hosts_file()).recent_addresses()
+}
+
 /// Grava `address` como o último que conectou (falha só vai pro log).
 fn remember_last(address: &str) {
     let path = hosts_file();
@@ -196,10 +201,18 @@ fn falhou(report: &Report, poster: &Poster, address: &str, error: &str) {
     mostrar_erro(poster, format!("Não foi possível conectar a {address}.\n\n{error}"));
 }
 
-/// Resolve `address` (`ip:porta` ou `nome:porta`), conecta, autentica, abre a
-/// janela de vídeo e fica até ela fechar (bloqueante: chame numa thread).
-/// Devolve se chegou a conectar.
-pub fn rodar(address: &str, opts: ViewOptions, report: Report, poster: Poster, janela: Janela) -> bool {
+/// Como entrar, pelo que foi digitado no campo do código: vazio, pela chave
+/// deste viewer (cadastrado lá); senão, pelo código de convite (o SPAKE2
+/// ignora hífens e maiúsculas). Pura.
+pub fn credencial(codigo: &str) -> Credential {
+    let codigo = codigo.trim();
+    if codigo.is_empty() { Credential::Key } else { Credential::Invite { code: codigo.to_string() } }
+}
+
+/// Resolve `address` (`ip:porta` ou `nome:porta`), conecta, autentica (com
+/// `credencial`), abre a janela de vídeo e fica até ela fechar (bloqueante:
+/// chame numa thread). Devolve se chegou a conectar.
+pub fn rodar(address: &str, credencial: Credential, opts: ViewOptions, report: Report, poster: Poster, janela: Janela) -> bool {
     let socket = match addr::resolve(address) {
         Ok(s) => s,
         Err(e) => {
@@ -228,7 +241,7 @@ pub fn rodar(address: &str, opts: ViewOptions, report: Report, poster: Poster, j
     let check: crate::net::ServerCheck = Arc::new(|_| true);
     let decoders = crate::media::caps::decoders();
     let awaiting = || report(&format!("{address}: aguardando alguém na máquina permitir o acesso…"));
-    let connected = rt.block_on(client::connect_and_auth(socket, &cert, check, TransportMode::Auto, env!("CARGO_PKG_VERSION"), decoders, Credential::Key, awaiting));
+    let connected = rt.block_on(client::connect_and_auth(socket, &cert, check, TransportMode::Auto, env!("CARGO_PKG_VERSION"), decoders, credencial, awaiting));
     let connected = match connected {
         Ok(c) => c,
         Err(e) => {
@@ -475,6 +488,13 @@ fn viewer_clipboard(mode: ClipboardMode, out: tokio::sync::mpsc::UnboundedSender
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_empty_code_enters_by_key_and_a_typed_one_by_invite() {
+        assert!(matches!(credencial(""), Credential::Key));
+        assert!(matches!(credencial("   "), Credential::Key));
+        assert!(matches!(credencial(" egl-ytl-ces "), Credential::Invite { code } if code == "egl-ytl-ces"));
+    }
 
     #[test]
     fn match_window_shows_remote_pixels_one_to_one() {

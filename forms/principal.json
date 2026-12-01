@@ -7,7 +7,7 @@
     "position": "screen_center",
     "on_show": "frmPrincipal_show",
     "width": 500,
-    "height": 600,
+    "height": 680,
     "children": [
       {
         "class": "TabControl",
@@ -59,7 +59,9 @@
                     "class": "Edit",
                     "name": "edtEndereco",
                     "placeholder": "ex.: 192.168.0.10 ou PC-SALA:47800",
-                    "align": "client"
+                    "align": "client",
+                    "hint": "Clique para ver as últimas conexões",
+                    "on_click": "edtEndereco_click"
                   }
                 ]
               },
@@ -69,9 +71,30 @@
                 "wrap": true,
                 "height": 0,
                 "align": "top",
-                "margins": [0, 8, 0, 0],
+                "margins": [0, 6, 0, 0],
                 "auto_size": true,
                 "text_color": "text_muted"
+              },
+              {
+                "class": "Label",
+                "name": "lblCodigo",
+                "text": "Código de convite (só se esta máquina não está cadastrada lá)",
+                "left": 8,
+                "top": 8,
+                "align": "top",
+                "margins": [0, 12, 0, 0],
+                "auto_size": true
+              },
+              {
+                "class": "Edit",
+                "name": "edtCodigo",
+                "placeholder": "ex.: EGL-YTL-CES (deixe vazio se já é cadastrado)",
+                "char_case": "upper",
+                "left": 8,
+                "top": 8,
+                "height": 34,
+                "align": "top",
+                "margins": [0, 6, 0, 0]
               },
               {
                 "class": "Label",
@@ -282,6 +305,38 @@
                 "auto_size": true
               },
               {
+                "class": "Layout",
+                "name": "lyAtivar",
+                "left": 8,
+                "top": 8,
+                "height": 44,
+                "align": "top",
+                "margins": [0, 12, 0, 0],
+                "visible": false,
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnAtivar",
+                    "text": "Ativar acesso",
+                    "left": 8,
+                    "top": 8,
+                    "width": 180,
+                    "align": "left",
+                    "on_click": "btnAtivar_click"
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblAtivar",
+                    "text": "Deixa esta máquina ser acessada pelo Reflex.",
+                    "wrap": true,
+                    "left": 8,
+                    "top": 8,
+                    "align": "client",
+                    "margins": [12, 0, 0, 0]
+                  }
+                ]
+              },
+              {
                 "class": "Label",
                 "name": "lblIdMaquina",
                 "text": "ID desta máquina: —",
@@ -291,13 +346,35 @@
                 "auto_size": true
               },
               {
-                "class": "Label",
-                "name": "lblEnderecos",
-                "text": "Endereços: —",
-                "wrap": true,
+                "class": "Layout",
+                "name": "lyEnderecos",
+                "left": 8,
+                "top": 8,
+                "height": 34,
                 "align": "top",
                 "margins": [0, 6, 0, 0],
-                "auto_size": true
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblEnderecos",
+                    "text": "Endereços: —",
+                    "wrap": true,
+                    "align": "client"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnCopiarEnderecos",
+                    "text": "Copiar",
+                    "left": 8,
+                    "top": 8,
+                    "width": 110,
+                    "align": "right",
+                    "margins": [8, 0, 0, 0],
+                    "enabled": false,
+                    "hint": "Copia o endereço desta máquina para quem vai conectar",
+                    "on_click": "btnCopiarEnderecos_click"
+                  }
+                ]
               },
               {
                 "class": "Label",
@@ -316,11 +393,21 @@
                 "margins": [0, 6, 0, 0]
               },
               {
+                "class": "CheckBox",
+                "name": "chkPerguntar",
+                "text": "Perguntar aqui antes de deixar entrar quem usar o código",
+                "checked": true,
+                "left": 8,
+                "top": 8,
+                "align": "top",
+                "margins": [0, 12, 0, 0]
+              },
+              {
                 "class": "Layout",
                 "name": "lyCompartilhar",
-                "height": 44,
+                "height": 60,
                 "align": "top",
-                "margins": [0, 12, 0, 0],
+                "margins": [0, 8, 0, 0],
                 "children": [
                   {
                     "class": "Button",
@@ -340,6 +427,25 @@
                 ]
               }
             ]
+          }
+        ]
+      },
+      {
+        "class": "Popover",
+        "name": "popRecentes",
+        "gap": 2,
+        "width": 330,
+        "height": 120,
+        "padding": 4,
+        "children": [
+          {
+            "class": "ListBox",
+            "name": "lstRecentes",
+            "item_height": 30,
+            "on_change": "lstRecentes_change",
+            "left": 8,
+            "top": 8,
+            "align": "client"
           }
         ]
       }

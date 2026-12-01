@@ -12,6 +12,8 @@ pub struct FrmPrincipal {
     pub btnConectar: Button,
     pub edtEndereco: Edit,
     pub lblStatus: Label,
+    pub lblCodigo: Label,
+    pub edtCodigo: Edit,
     pub lblMeuId: Label,
     pub lyMeuId: Layout,
     pub btnCopiarId: Button,
@@ -40,13 +42,21 @@ pub struct FrmPrincipal {
     pub btnAtualizar: Button,
     pub lblTituloMaquina: Label,
     pub lblServico: Label,
+    pub lyAtivar: Layout,
+    pub btnAtivar: Button,
+    pub lblAtivar: Label,
     pub lblIdMaquina: Label,
+    pub lyEnderecos: Layout,
     pub lblEnderecos: Label,
+    pub btnCopiarEnderecos: Button,
     pub lblUsuarios: Label,
     pub lvUsuarios: ListView,
+    pub chkPerguntar: CheckBox,
     pub lyCompartilhar: Layout,
     pub btnCompartilhar: Button,
     pub lblConvite: Label,
+    pub popRecentes: Popover,
+    pub lstRecentes: ListBox,
     pub data: super::principal::Data,
 }
 
@@ -63,6 +73,8 @@ pub struct FrmPrincipalComponents {
     pub btnConectar: Button,
     pub edtEndereco: Edit,
     pub lblStatus: Label,
+    pub lblCodigo: Label,
+    pub edtCodigo: Edit,
     pub lblMeuId: Label,
     pub lyMeuId: Layout,
     pub btnCopiarId: Button,
@@ -91,13 +103,21 @@ pub struct FrmPrincipalComponents {
     pub btnAtualizar: Button,
     pub lblTituloMaquina: Label,
     pub lblServico: Label,
+    pub lyAtivar: Layout,
+    pub btnAtivar: Button,
+    pub lblAtivar: Label,
     pub lblIdMaquina: Label,
+    pub lyEnderecos: Layout,
     pub lblEnderecos: Label,
+    pub btnCopiarEnderecos: Button,
     pub lblUsuarios: Label,
     pub lvUsuarios: ListView,
+    pub chkPerguntar: CheckBox,
     pub lyCompartilhar: Layout,
     pub btnCompartilhar: Button,
     pub lblConvite: Label,
+    pub popRecentes: Popover,
+    pub lstRecentes: ListBox,
 }
 
 impl std::ops::Deref for FrmPrincipal {
@@ -123,6 +143,8 @@ impl FrmPrincipal {
             btnConectar: Button { id: handles::resolve(ui, root, "btnConectar", "Button", &mut problems) },
             edtEndereco: Edit { id: handles::resolve(ui, root, "edtEndereco", "Edit", &mut problems) },
             lblStatus: Label { id: handles::resolve(ui, root, "lblStatus", "Label", &mut problems) },
+            lblCodigo: Label { id: handles::resolve(ui, root, "lblCodigo", "Label", &mut problems) },
+            edtCodigo: Edit { id: handles::resolve(ui, root, "edtCodigo", "Edit", &mut problems) },
             lblMeuId: Label { id: handles::resolve(ui, root, "lblMeuId", "Label", &mut problems) },
             lyMeuId: Layout { id: handles::resolve(ui, root, "lyMeuId", "Layout", &mut problems) },
             btnCopiarId: Button { id: handles::resolve(ui, root, "btnCopiarId", "Button", &mut problems) },
@@ -151,13 +173,21 @@ impl FrmPrincipal {
             btnAtualizar: Button { id: handles::resolve(ui, root, "btnAtualizar", "Button", &mut problems) },
             lblTituloMaquina: Label { id: handles::resolve(ui, root, "lblTituloMaquina", "Label", &mut problems) },
             lblServico: Label { id: handles::resolve(ui, root, "lblServico", "Label", &mut problems) },
+            lyAtivar: Layout { id: handles::resolve(ui, root, "lyAtivar", "Layout", &mut problems) },
+            btnAtivar: Button { id: handles::resolve(ui, root, "btnAtivar", "Button", &mut problems) },
+            lblAtivar: Label { id: handles::resolve(ui, root, "lblAtivar", "Label", &mut problems) },
             lblIdMaquina: Label { id: handles::resolve(ui, root, "lblIdMaquina", "Label", &mut problems) },
+            lyEnderecos: Layout { id: handles::resolve(ui, root, "lyEnderecos", "Layout", &mut problems) },
             lblEnderecos: Label { id: handles::resolve(ui, root, "lblEnderecos", "Label", &mut problems) },
+            btnCopiarEnderecos: Button { id: handles::resolve(ui, root, "btnCopiarEnderecos", "Button", &mut problems) },
             lblUsuarios: Label { id: handles::resolve(ui, root, "lblUsuarios", "Label", &mut problems) },
             lvUsuarios: ListView { id: handles::resolve(ui, root, "lvUsuarios", "ListView", &mut problems) },
+            chkPerguntar: CheckBox { id: handles::resolve(ui, root, "chkPerguntar", "CheckBox", &mut problems) },
             lyCompartilhar: Layout { id: handles::resolve(ui, root, "lyCompartilhar", "Layout", &mut problems) },
             btnCompartilhar: Button { id: handles::resolve(ui, root, "btnCompartilhar", "Button", &mut problems) },
             lblConvite: Label { id: handles::resolve(ui, root, "lblConvite", "Label", &mut problems) },
+            popRecentes: Popover { id: handles::resolve(ui, root, "popRecentes", "Popover", &mut problems) },
+            lstRecentes: ListBox { id: handles::resolve(ui, root, "lstRecentes", "ListBox", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -173,6 +203,8 @@ impl FrmPrincipal {
             btnConectar: instance.btnConectar,
             edtEndereco: instance.edtEndereco,
             lblStatus: instance.lblStatus,
+            lblCodigo: instance.lblCodigo,
+            edtCodigo: instance.edtCodigo,
             lblMeuId: instance.lblMeuId,
             lyMeuId: instance.lyMeuId,
             btnCopiarId: instance.btnCopiarId,
@@ -201,13 +233,21 @@ impl FrmPrincipal {
             btnAtualizar: instance.btnAtualizar,
             lblTituloMaquina: instance.lblTituloMaquina,
             lblServico: instance.lblServico,
+            lyAtivar: instance.lyAtivar,
+            btnAtivar: instance.btnAtivar,
+            lblAtivar: instance.lblAtivar,
             lblIdMaquina: instance.lblIdMaquina,
+            lyEnderecos: instance.lyEnderecos,
             lblEnderecos: instance.lblEnderecos,
+            btnCopiarEnderecos: instance.btnCopiarEnderecos,
             lblUsuarios: instance.lblUsuarios,
             lvUsuarios: instance.lvUsuarios,
+            chkPerguntar: instance.chkPerguntar,
             lyCompartilhar: instance.lyCompartilhar,
             btnCompartilhar: instance.btnCompartilhar,
             lblConvite: instance.lblConvite,
+            popRecentes: instance.popRecentes,
+            lstRecentes: instance.lstRecentes,
         }));
         Ok(Box::new(instance))
     }
@@ -268,6 +308,8 @@ impl FrmPrincipal {
             "btnConectar" => Some(self.btnConectar),
             "btnCopiarId" => Some(self.btnCopiarId),
             "btnAtualizar" => Some(self.btnAtualizar),
+            "btnAtivar" => Some(self.btnAtivar),
+            "btnCopiarEnderecos" => Some(self.btnCopiarEnderecos),
             "btnCompartilhar" => Some(self.btnCompartilhar),
             _ => None,
         }
@@ -276,6 +318,19 @@ impl FrmPrincipal {
     /// O Button que disparou o evento (`None` se o `sender` não é um Button deste form).
     pub fn sender_as_button(&self, ui: &Ui, sender: ComponentId) -> Option<Button> {
         self.find_button(ui.name(sender)?)
+    }
+
+    /// O CheckBox deste form com o nome (`None` se não há um CheckBox com ele).
+    pub fn find_check_box(&self, name: &str) -> Option<CheckBox> {
+        match name {
+            "chkPerguntar" => Some(self.chkPerguntar),
+            _ => None,
+        }
+    }
+
+    /// O CheckBox que disparou o evento (`None` se o `sender` não é um CheckBox deste form).
+    pub fn sender_as_check_box(&self, ui: &Ui, sender: ComponentId) -> Option<CheckBox> {
+        self.find_check_box(ui.name(sender)?)
     }
 
     /// O ComboBox deste form com o nome (`None` se não há um ComboBox com ele).
@@ -300,6 +355,7 @@ impl FrmPrincipal {
     pub fn find_edit(&self, name: &str) -> Option<Edit> {
         match name {
             "edtEndereco" => Some(self.edtEndereco),
+            "edtCodigo" => Some(self.edtCodigo),
             "edtMeuId" => Some(self.edtMeuId),
             _ => None,
         }
@@ -316,6 +372,7 @@ impl FrmPrincipal {
             "lblTituloConectar" => Some(self.lblTituloConectar),
             "lblEndereco" => Some(self.lblEndereco),
             "lblStatus" => Some(self.lblStatus),
+            "lblCodigo" => Some(self.lblCodigo),
             "lblMeuId" => Some(self.lblMeuId),
             "lblOpcoes" => Some(self.lblOpcoes),
             "lblNitidez" => Some(self.lblNitidez),
@@ -326,6 +383,7 @@ impl FrmPrincipal {
             "lblClipboard" => Some(self.lblClipboard),
             "lblTituloMaquina" => Some(self.lblTituloMaquina),
             "lblServico" => Some(self.lblServico),
+            "lblAtivar" => Some(self.lblAtivar),
             "lblIdMaquina" => Some(self.lblIdMaquina),
             "lblEnderecos" => Some(self.lblEnderecos),
             "lblUsuarios" => Some(self.lblUsuarios),
@@ -351,6 +409,8 @@ impl FrmPrincipal {
             "lyCursor" => Some(self.lyCursor),
             "lyClipboard" => Some(self.lyClipboard),
             "lyTituloMaquina" => Some(self.lyTituloMaquina),
+            "lyAtivar" => Some(self.lyAtivar),
+            "lyEnderecos" => Some(self.lyEnderecos),
             "lyCompartilhar" => Some(self.lyCompartilhar),
             _ => None,
         }
@@ -359,6 +419,19 @@ impl FrmPrincipal {
     /// O Layout que disparou o evento (`None` se o `sender` não é um Layout deste form).
     pub fn sender_as_layout(&self, ui: &Ui, sender: ComponentId) -> Option<Layout> {
         self.find_layout(ui.name(sender)?)
+    }
+
+    /// O ListBox deste form com o nome (`None` se não há um ListBox com ele).
+    pub fn find_list_box(&self, name: &str) -> Option<ListBox> {
+        match name {
+            "lstRecentes" => Some(self.lstRecentes),
+            _ => None,
+        }
+    }
+
+    /// O ListBox que disparou o evento (`None` se o `sender` não é um ListBox deste form).
+    pub fn sender_as_list_box(&self, ui: &Ui, sender: ComponentId) -> Option<ListBox> {
+        self.find_list_box(ui.name(sender)?)
     }
 
     /// O ListView deste form com o nome (`None` se não há um ListView com ele).
@@ -372,6 +445,19 @@ impl FrmPrincipal {
     /// O ListView que disparou o evento (`None` se o `sender` não é um ListView deste form).
     pub fn sender_as_list_view(&self, ui: &Ui, sender: ComponentId) -> Option<ListView> {
         self.find_list_view(ui.name(sender)?)
+    }
+
+    /// O Popover deste form com o nome (`None` se não há um Popover com ele).
+    pub fn find_popover(&self, name: &str) -> Option<Popover> {
+        match name {
+            "popRecentes" => Some(self.popRecentes),
+            _ => None,
+        }
+    }
+
+    /// O Popover que disparou o evento (`None` se o `sender` não é um Popover deste form).
+    pub fn sender_as_popover(&self, ui: &Ui, sender: ComponentId) -> Option<Popover> {
+        self.find_popover(ui.name(sender)?)
     }
 
     /// O TabControl deste form com o nome (`None` se não há um TabControl com ele).

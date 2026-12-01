@@ -56,6 +56,24 @@ impl aylis::prelude::PropEnum for ButtonStyle {
 
 /// Os valores de um enum do acesso tipado.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum CheckBoxStyle {
+    #[default]
+    Default,
+    Round,
+}
+
+impl aylis::prelude::PropEnum for CheckBoxStyle {
+    const NAMES: &'static [&'static str] = &["", "round"];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default, Self::Round].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ComboBoxStyle {
     #[default]
     Default,
@@ -188,6 +206,24 @@ impl aylis::prelude::PropEnum for LayoutStyle {
 
 /// Os valores de um enum do acesso tipado.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ListBoxStyle {
+    #[default]
+    Default,
+    Flat,
+}
+
+impl aylis::prelude::PropEnum for ListBoxStyle {
+    const NAMES: &'static [&'static str] = &["", "flat"];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default, Self::Flat].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ListViewStyle {
     #[default]
     Default,
@@ -198,6 +234,23 @@ impl aylis::prelude::PropEnum for ListViewStyle {
     const NAMES: &'static [&'static str] = &["", "flat"];
     fn from_index(index: usize) -> Option<Self> {
         [Self::Default, Self::Flat].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum PopoverStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for PopoverStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -331,6 +384,7 @@ impl Default for ListViewItem {
     }
 }
 include!("components/classes/Button.rs");
+include!("components/classes/CheckBox.rs");
 include!("components/classes/ComboBox.rs");
 include!("components/classes/Edit.rs");
 include!("components/classes/Form.rs");
@@ -339,9 +393,12 @@ include!("components/classes/Image.rs");
 include!("components/classes/KeyboardCapture.rs");
 include!("components/classes/Label.rs");
 include!("components/classes/Layout.rs");
+include!("components/classes/ListBox.rs");
 include!("components/classes/ListView.rs");
+include!("components/classes/Popover.rs");
 include!("components/classes/TabControl.rs");
 include!("components/classes/TabItem.rs");
 include!("components/classes/Timer.rs");
 include!("components/forms/principal.rs");
 include!("components/forms/video.rs");
+include!("components/forms/confirmar.rs");
