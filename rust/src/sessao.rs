@@ -278,6 +278,8 @@ pub fn rodar(address: &str, credencial: Credential, opts: ViewOptions, report: R
     let files_offer: SharedOffer = Arc::default();
     let opener = link.opener();
     let handle = rt.handle().clone();
+    // A senha da tela de lá (bloqueada ou de login) vai pelo controle.
+    let senha_tx = out_tx.clone();
     let clipboard = viewer_clipboard(opts.clipboard, out_tx, files_offer.clone());
     rt.spawn(relay(in_rx, link.clone(), |l| &l.input));
     rt.spawn(relay(out_rx, link.clone(), |l| &l.control));
@@ -342,6 +344,21 @@ pub fn rodar(address: &str, credencial: Credential, opts: ViewOptions, report: R
                 }
                 // Medidas do host: no log daqui (diagnóstico de desempenho).
                 ViewerEvent::HostReport(line) => log::info!("host: {line}"),
+                // A tela de lá pede senha e o vídeo não a mostra: a janela da senha.
+                ViewerEvent::LockState { locked: true, user, login_screen } => {
+                    let tx = senha_tx.clone();
+                    crate::senha::definir(Some(crate::senha::Pedido::new(&addr_loop, &user, login_screen, move |password| {
+                        let _ = tx.send(Control::Unlock { password });
+                    })));
+                    report_loop(&format!("{addr_loop}: a tela de lá pede a senha de {user}."));
+                    poster_loop.post(crate::generated::senha::abrir);
+                }
+                ViewerEvent::LockState { locked: false, .. } => {
+                    crate::senha::definir(None);
+                    poster_loop.post(crate::generated::senha::fechar);
+                }
+                ViewerEvent::UnlockResult(Ok(())) => poster_loop.post(crate::generated::senha::fechar),
+                ViewerEvent::UnlockResult(Err(motivo)) => poster_loop.post(move |ui| crate::generated::senha::recusada(ui, &motivo)),
                 ViewerEvent::Disconnected(e) => {
                     log::info!("desconectado de {addr_loop}: {e}");
                     if !saida.aberta() {
@@ -374,8 +391,11 @@ pub fn rodar(address: &str, credencial: Credential, opts: ViewOptions, report: R
         }
     });
 
-    // Até a janela fechar; o runtime (e a conexão) termina junto.
+    // Até a janela fechar; o runtime (e a conexão) termina junto, e a janela da
+    // senha, se aberta.
     rt.block_on(saida.fechada());
+    crate::senha::definir(None);
+    poster.post(crate::generated::senha::fechar);
     true
 }
 

@@ -86,9 +86,100 @@ async fn serve() -> Result<(), String> {
         #[cfg(not(windows))]
         user: None,
         hub: Arc::default(),
+        invites: true,
     });
     server::serve(listener, deps).await;
     Ok(())
+}
+
+/// Linux: o serviço da tela de login (`--login-service <usuário>`, root, pelo
+/// systemd do sistema). Enquanto `user` não tem sessão gráfica, atende na
+/// porta do Reflex: quem tem acesso à tela bloqueada recebe "tela de login",
+/// manda a senha, e o serviço entra na sessão (PAM + GDM). Com a sessão aberta,
+/// sai: o systemd o reinicia esperando, e o agente da sessão fica com a porta.
+#[cfg(target_os = "linux")]
+pub fn run_login(user: &str) -> i32 {
+    crate::platform::lock::set_login_user(user);
+    crate::platform::gdm::restore_leftover();
+    let rt = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
+        Ok(rt) => rt,
+        Err(e) => {
+            log::error!("runtime: {e}");
+            return 1;
+        }
+    };
+    rt.block_on(async {
+        match serve_login().await {
+            Ok(()) => 0,
+            Err(e) => {
+                log::error!("tela de login: {e}");
+                1
+            }
+        }
+    })
+}
+
+/// A sessão gráfica do usuário está aberta? (fora da thread do runtime: D-Bus).
+#[cfg(target_os = "linux")]
+async fn session_open() -> bool {
+    tokio::task::spawn_blocking(crate::platform::lock::session_open).await.unwrap_or(false)
+}
+
+#[cfg(target_os = "linux")]
+async fn serve_login() -> Result<(), String> {
+    use crate::auth::store::{FileStorage, ReadOnly, SignedFile};
+    let pause = || tokio::time::sleep(std::time::Duration::from_secs(2));
+    // Com a sessão aberta, o agente dela atende.
+    while session_open().await {
+        pause().await;
+    }
+    // Os cadastros e a identidade são os do agente (a pasta do usuário, pelo
+    // HOME da unidade), só lidos: um arquivo de root ali não abriria mais para ele.
+    let dir = paths::machine_dir();
+    if !dir.join("store.json").exists() {
+        return Err(format!("{} não tem os cadastros: ative o acesso nesta máquina primeiro", dir.display()));
+    }
+    let secret = crate::identity_store::load_or_create_secret(&dir.join("secret.bin"))?;
+    let store = SignedFile::new(ReadOnly(FileStorage { path: dir.join("store.json") }), secret);
+    let cert = machine_cert()?;
+    let port = store.load().map_err(|e| e.to_string())?.config.port;
+    let addr = std::net::SocketAddr::new([0, 0, 0, 0].into(), if port == 0 { DEFAULT_PORT } else { port });
+    // O agente que acabou de sair pode ainda estar soltando a porta.
+    let listener = loop {
+        match Listener::bind(addr, &cert).await {
+            Ok(l) => break l,
+            Err(_) if session_open().await => return Ok(()),
+            Err(_) => pause().await,
+        }
+    };
+    log::info!("tela de login: ninguém entrou; escutando em {addr}");
+    let deps = Arc::new(HostDeps {
+        store,
+        machine_name: hostname(),
+        app_version: env!("CARGO_PKG_VERSION").to_string(),
+        encoders: caps::encoders().iter().map(|c| c.cap).collect(),
+        // Sem sessão não há tela: o viewer recebe só o pedido da senha.
+        monitors: Arc::new(Vec::new),
+        // Ninguém na máquina para perguntar: quem não é cadastrado não entra.
+        confirm: Arc::new(|_| {
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            let _ = tx.send(false);
+            rx
+        }),
+        next_session_id: Arc::new(AtomicU64::new(0)),
+        user: None,
+        hub: Arc::default(),
+        invites: false,
+    });
+    tokio::spawn(server::serve(listener, deps));
+    // A sessão abriu (pela senha ou por alguém na máquina): sai, soltando a
+    // porta e as conexões (o viewer reconecta no agente da sessão).
+    while !session_open().await {
+        pause().await;
+    }
+    log::info!("tela de login: a sessão abriu; o agente dela assume");
+    log::logger().flush();
+    std::process::exit(0)
 }
 
 #[cfg(test)]

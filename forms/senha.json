@@ -1,0 +1,83 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmSenha",
+    "caption": "Reflex — senha",
+    "position": "screen_center",
+    "border_style": "single",
+    "topmost": true,
+    "on_show": "frmSenha_show",
+    "on_window_created": "frmSenha_window_created",
+    "width": 460,
+    "height": 250,
+    "padding": [24, 20],
+    "children": [
+      {
+        "class": "Label",
+        "name": "lblTituloSenha",
+        "text": "A tela da máquina está bloqueada",
+        "wrap": true,
+        "height": 25,
+        "align": "top",
+        "auto_size": true,
+        "font_size": 18,
+        "font_weight": "semibold"
+      },
+      {
+        "class": "Label",
+        "name": "lblInstrucao",
+        "text": "Digite a senha para desbloquear.",
+        "wrap": true,
+        "align": "top",
+        "margins": [0, 10, 0, 0],
+        "auto_size": true
+      },
+      {
+        "class": "Edit",
+        "name": "edtSenha",
+        "placeholder": "Senha",
+        "password": true,
+        "height": 34,
+        "align": "top",
+        "margins": [0, 12, 0, 0]
+      },
+      {
+        "class": "Label",
+        "name": "lblErroSenha",
+        "wrap": true,
+        "height": 0,
+        "align": "top",
+        "margins": [0, 6, 0, 0],
+        "auto_size": true,
+        "text_color": "danger"
+      },
+      {
+        "class": "Layout",
+        "name": "lyBotoesSenha",
+        "height": 36,
+        "align": "bottom",
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnEntrar",
+            "text": "Desbloquear",
+            "default_button": true,
+            "width": 130,
+            "align": "right",
+            "margins": [8, 0, 0, 0],
+            "on_click": "btnEntrar_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCancelarSenha",
+            "text": "Cancelar",
+            "width": 130,
+            "align": "right",
+            "on_click": "btnCancelarSenha_click"
+          }
+        ]
+      }
+    ]
+  }
+}

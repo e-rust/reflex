@@ -210,6 +210,21 @@ impl Storage for FileStorage {
     }
 }
 
+/// Só lê: o serviço da tela de login do Linux roda como root e lê os cadastros
+/// do usuário sem gravar (um arquivo gravado por root na pasta dele não
+/// abriria mais para o agente). Gravar é recusado.
+pub struct ReadOnly<S: Storage>(pub S);
+
+impl<S: Storage> Storage for ReadOnly<S> {
+    fn load(&self) -> Result<Option<Vec<u8>>, StoreError> {
+        self.0.load()
+    }
+
+    fn save(&self, _bytes: &[u8]) -> Result<(), StoreError> {
+        Err(StoreError::Io("na tela de login os cadastros só podem ser lidos (entre na sessão para mudar)".into()))
+    }
+}
+
 /// Memória (testes).
 #[derive(Default)]
 pub struct MemStorage(pub std::sync::Mutex<Option<Vec<u8>>>);
@@ -418,6 +433,18 @@ mod tests {
         let f = SignedFile::new(FileStorage { path: dir.join("store.json") }, b"k".to_vec());
         f.update(|d| d.add_user(&Actor::LocalAdmin, user(5))).unwrap();
         assert!(f.load().unwrap().find(&id(5)).is_some());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn read_only_storage_reads_the_same_file_and_refuses_to_write() {
+        let dir = std::env::temp_dir().join(format!("reflex-store-ro-{}", std::process::id()));
+        let path = dir.join("store.json");
+        SignedFile::new(FileStorage { path: path.clone() }, b"k".to_vec()).update(|d| d.add_user(&Actor::LocalAdmin, user(6))).unwrap();
+        let ro = SignedFile::new(ReadOnly(FileStorage { path: path.clone() }), b"k".to_vec());
+        assert!(ro.load().unwrap().find(&id(6)).is_some());
+        assert!(ro.update(|d| d.add_user(&Actor::LocalAdmin, user(7))).is_err());
+        assert!(ro.load().unwrap().find(&id(7)).is_none());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

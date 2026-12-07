@@ -117,6 +117,68 @@ pub fn admin_reply(admin: Option<&AdminFn>, id: u32, req: AdminRequest) -> Contr
     Control::AdminReply { id, res }
 }
 
+/// As tentativas de senha de todas as conexões deste processo.
+static UNLOCK_GUARD: std::sync::Mutex<UnlockGuard> = std::sync::Mutex::new(UnlockGuard { failures: 0, wait_until: None });
+
+/// Quantas senhas erradas seguidas antes de esperar, e quanto.
+const UNLOCK_TRIES: u32 = 3;
+const UNLOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// As tentativas de senha nesta máquina: depois de [`UNLOCK_TRIES`] erros
+/// seguidos, recusa por [`UNLOCK_WAIT`] (o PAM já espera uns segundos a cada
+/// erro). Uma só para o processo ([`UNLOCK_GUARD`]): reconectar não zera.
+#[derive(Debug, Default)]
+pub struct UnlockGuard {
+    failures: u32,
+    wait_until: Option<std::time::Instant>,
+}
+
+impl UnlockGuard {
+    /// Pode tentar agora? `Err` com o motivo. Pura (dado `now`).
+    pub fn allow(&self, perms: Perms, now: std::time::Instant) -> Result<(), String> {
+        if !perms.contains(Perms::SECURE_DESKTOP) {
+            return Err("seu acesso a esta máquina não inclui a tela bloqueada".into());
+        }
+        match self.wait_until {
+            Some(t) if now < t => Err(format!("senha errada {UNLOCK_TRIES} vezes: espere {} s", (t - now).as_secs().max(1))),
+            _ => Ok(()),
+        }
+    }
+
+    /// Anota o resultado de uma tentativa.
+    pub fn record(&mut self, ok: bool, now: std::time::Instant) {
+        if ok {
+            *self = Self::default();
+            return;
+        }
+        self.failures += 1;
+        if self.failures >= UNLOCK_TRIES {
+            self.failures = 0;
+            self.wait_until = Some(now + UNLOCK_WAIT);
+        }
+    }
+}
+
+/// Vigia a tela (a cada segundo) e manda cada mudança. Só no Linux: no Windows
+/// a tela bloqueada chega no vídeo.
+async fn watch_lock(tx: tokio::sync::mpsc::UnboundedSender<crate::platform::lock_state::LockState>) {
+    if cfg!(not(target_os = "linux")) {
+        return;
+    }
+    let mut last = None;
+    let mut tick = tokio::time::interval(std::time::Duration::from_secs(1));
+    loop {
+        tick.tick().await;
+        let now = tokio::task::spawn_blocking(crate::platform::lock::state).await.ok().flatten();
+        if now.is_some() && now != last {
+            if tx.send(now.clone().expect("conferido acima")).is_err() {
+                return;
+            }
+            last = now;
+        }
+    }
+}
+
 /// Roda a sessão até o viewer desconectar ou o controle fechar.
 pub async fn serve(conn: Arc<dyn Connection>, params: SessionParams, initial: SessionConfig, control: ControlStreams, admin: Option<AdminFn>) -> Result<(), crate::host::HostError> {
     let cfg = resolve_engine_config(&initial, &params).map_err(crate::host::HostError::Denied)?;
@@ -150,8 +212,19 @@ pub async fn serve(conn: Arc<dyn Connection>, params: SessionParams, initial: Se
         copies = b.join(params.id, conn.clone(), params.perms.contains(Perms::FILES));
     }
     let files_task = clipboard.clone().map(|b| tokio::spawn(files_from_user(conn.clone(), b, params.id)));
+    // A tela pede senha (Linux): o viewer não a vê, então o host avisa e recebe a senha.
+    let (lock_tx, mut lock_rx) = tokio::sync::mpsc::unbounded_channel();
+    let lock_task = tokio::spawn(watch_lock(lock_tx));
     loop {
         let msg = tokio::select! {
+            Some(st) = lock_rx.recv() => {
+                log::info!("sessão {}: tela {}", params.id, if st.locked { "bloqueada" } else { "liberada" });
+                let state = Control::LockState { locked: st.locked, user: st.user, login_screen: st.login_screen };
+                if write_msg(&mut write, &state).await.is_err() {
+                    break;
+                }
+                continue;
+            }
             m = in_rx.recv() => match m {
                 Some(m) => m,
                 None => break,
@@ -196,11 +269,34 @@ pub async fn serve(conn: Arc<dyn Connection>, params: SessionParams, initial: Se
             Control::Admin { id, req } => {
                 let _ = write_msg(&mut write, &admin_reply(admin.as_ref(), id, req)).await;
             }
+            // A senha da tela bloqueada: conferida pelo PAM, fora do laço (espera
+            // uns segundos a cada erro). Não vai pro log.
+            Control::Unlock { password } => {
+                let allowed = UNLOCK_GUARD.lock().map_err(|_| "tentativas envenenadas".to_string()).and_then(|g| g.allow(params.perms, std::time::Instant::now()));
+                let reply = match allowed {
+                    Err(reason) => Control::UnlockResult { ok: false, reason },
+                    Ok(()) => {
+                        let result = tokio::task::spawn_blocking(move || crate::platform::lock::unlock(&password)).await.unwrap_or_else(|e| Err(e.to_string()));
+                        if let Ok(mut g) = UNLOCK_GUARD.lock() {
+                            g.record(result.is_ok(), std::time::Instant::now());
+                        }
+                        match &result {
+                            Ok(()) => log::info!("sessão {}: desbloqueio aceito", params.id),
+                            Err(e) => log::warn!("sessão {}: desbloqueio recusado: {e}", params.id),
+                        }
+                        Control::UnlockResult { ok: result.is_ok(), reason: result.err().unwrap_or_default() }
+                    }
+                };
+                if write_msg(&mut write, &reply).await.is_err() {
+                    break;
+                }
+            }
             Control::Bye { .. } => break,
             _ => {}
         }
     }
 
+    lock_task.abort();
     if let Some(b) = &clipboard {
         b.leave(params.id);
     }
@@ -347,6 +443,29 @@ mod tests {
         let admin: AdminFn = Arc::new(|_| AdminResponse::Ok);
         assert_eq!(admin_reply(Some(&admin), 7, AdminRequest::ListUsers), Control::AdminReply { id: 7, res: AdminResponse::Ok });
         assert!(matches!(admin_reply(None, 8, AdminRequest::ListUsers), Control::AdminReply { id: 8, res: AdminResponse::Err(_) }));
+    }
+
+    #[test]
+    fn three_wrong_passwords_wait_and_a_right_one_resets() {
+        let t0 = std::time::Instant::now();
+        let full = crate::proto::perms::Level::FullControl.default_perms();
+        let mut g = UnlockGuard::default();
+        for _ in 0..UNLOCK_TRIES - 1 {
+            g.record(false, t0);
+            assert!(g.allow(full, t0).is_ok());
+        }
+        g.record(false, t0);
+        let err = g.allow(full, t0).unwrap_err();
+        assert!(err.contains("espere 30 s"), "{err}");
+        assert!(g.allow(full, t0 + UNLOCK_WAIT).is_ok());
+        g.record(true, t0 + UNLOCK_WAIT);
+        assert_eq!((g.failures, g.wait_until), (0, None));
+    }
+
+    #[test]
+    fn view_only_cannot_unlock() {
+        let view = crate::proto::perms::Level::View.default_perms();
+        assert!(UnlockGuard::default().allow(view, std::time::Instant::now()).unwrap_err().contains("tela bloqueada"));
     }
 
     #[test]

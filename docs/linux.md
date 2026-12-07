@@ -30,16 +30,31 @@ pedir.
 ### Tela bloqueada
 
 Com a tela bloqueada, o GNOME **recusa abrir** uma sessão nova do Mutter
-(`CreateSession` responde `Session creation inhibited`; visto na VM em
-24/11/2026). Se a que já estava aberta continua depois do bloqueio ainda
-**não foi conferido**. A sessão também acaba quando o processo que a criou se
-desliga do D-Bus. Por isso:
+(`CreateSession` responde `Session creation inhibited`) e **fecha** a que
+estava aberta (o sinal `Closed` da `RemoteDesktop.Session`): sem quadros nem
+teclado até desbloquear. Por isso o desbloqueio é **sem vídeo**, por senha:
 
-- o agente abre a sessão do Mutter quando o usuário entra (a tela está
-  desbloqueada) e a **mantém aberta**, em vez de abrir a cada conexão;
-- conectar com a tela bloqueada e sem sessão aberta (depois de reiniciar, por
-  exemplo) pede o **login remoto do GDM** (`gnome-remote-desktop` no modo do
-  sistema), que é a fase 5.
+- o host vê o bloqueio pelo logind (a sessão gráfica do usuário no D-Bus do
+  sistema, `LockedHint`) e avisa o viewer (`Control::LockState`, protocolo
+  11); o viewer abre a janela "Reflex — senha";
+- a senha vai no `Control::Unlock` (só de quem tem a permissão da tela
+  segura), o host confere pelo **PAM** (`libpam.so.0` carregada na hora,
+  serviço `login`) e desbloqueia pelo `Session.Unlock` do logind (o dono da
+  sessão pode, sem root); três senhas erradas esperam 30 s;
+- o host percebe o `Closed`, abre outra sessão do Mutter depois do
+  desbloqueio e a captura recomeça sozinha.
+
+**Sem ninguém logado** (depois de reiniciar ou sair), não há agente do
+usuário: quem atende é o serviço de sistema `reflex-login.service`
+(`reflex --login-service <usuário>`, como root), que o "Ativar acesso" instala
+pelo `pkexec` (pede a senha de administrador uma vez). Ele só escuta a porta
+enquanto o usuário não tem sessão gráfica, lê o `store.json` do usuário sem
+gravar e não aceita convite (só IDs já cadastrados). O viewer mostra "está na
+tela de login"; com a senha certa, o serviço liga por um instante o login
+automático do GDM (cópia do `custom.conf` em `/var/lib/reflex`), reinicia o
+`display-manager`, espera a sessão abrir (até 45 s) e devolve o arquivo. Aí
+sai, o systemd o reinicia esperando, e o viewer reconecta no agente da
+sessão nova.
 
 ## O que muda, por área
 
@@ -58,7 +73,8 @@ desliga do D-Bus. Por isso:
 | Segredos em disco | DPAPI | arquivo `0600` do root (máquina) ou do usuário |
 | Pastas | `ProgramData\Reflex`, `%LOCALAPPDATA%\Reflex` | `/var/lib/reflex`, `/var/log/reflex`; `$XDG_CONFIG_HOME/reflex`, `$XDG_STATE_HOME/reflex` |
 | Instalar | `--install`: serviço, firewall, monitor virtual | `--install`: unidade do systemd, `ufw` se estiver ativo, openh264 da Cisco |
-| Tela de login, Ctrl+Alt+Del, monitor virtual | sim | depois (GDM; tela sem monitor por um compositor sem saída) |
+| Tela bloqueada e de login | vídeo da tela segura | sem vídeo: senha pelo PAM, `Session.Unlock` do logind; na tela de login, o serviço `reflex-login` entra pelo login automático do GDM |
+| Ctrl+Alt+Del, monitor virtual | sim | depois (tela sem monitor por um compositor sem saída) |
 
 ## O motor do host
 
@@ -108,8 +124,11 @@ Com o `ufw` ligado, libere a porta 47800 (UDP e TCP).
    publique com `AYLIS_WSL_DISTRO` apontando para um Ubuntu com o PipeWire 1.x
    (`libpipewire-0.3-dev` e `libclang-dev` instalados). Compilado no Ubuntu
    26.04, o pacote pede a glibc 2.43: roda no 26.04 e mais novos.
-5. **Depois.** Portal (outros ambientes), clipboard completo, arquivos, tela de
-   login, VAAPI, servidor sem monitor.
+5. **Tela bloqueada e de login.** Desbloquear e entrar pela senha, sem vídeo
+   (ver "Tela bloqueada" acima).
+6. **Depois.** Portal (outros ambientes), clipboard completo, arquivos, vídeo
+   da tela de login (o `gnome-remote-desktop` do sistema), VAAPI, servidor sem
+   monitor.
 
 ## Teclado no viewer
 
@@ -229,8 +248,19 @@ cada abertura; Super+Esc devolve os atalhos ao GNOME.
   próprio nome no Linux dá só o `127.0.1.1` do `/etc/hosts`. O host agora
   soma o IP da rota de saída (o `connect` de um UDP, que não manda nada), e o
   botão "Copiar" ao lado leva o endereço para quem vai conectar.
+- **06/12/2026 — Desbloquear e entrar sem vídeo.** A sessão aberta antes do
+  bloqueio **não** continua: o GNOME a fecha (sinal `Closed`) e a imagem
+  ficava preta depois do desbloqueio; o host agora abre outra. Na VM Ubuntu,
+  do PC: bloqueada, o viewer abriu "Reflex — senha", a senha errada deu
+  "Senha incorreta." e a certa desbloqueou, com a imagem de volta. Depois,
+  com a sessão encerrada (tela do GDM), o `reflex-login` atendeu, recusou a
+  senha errada, e a certa abriu a sessão em 14 s; o `custom.conf` voltou sem
+  o login automático, o agente do usuário assumiu a porta e o viewer
+  reconectou sozinho. Enquanto um viewer espera na tela de login, o motor
+  tenta abrir a captura a cada segundo; o aviso sai na 1ª falha e a cada 20
+  (a lista de monitores, que avisava a cada tentativa, passou para debug).
 - **Pendente:** o H.264 no Linux (o openh264 pra Linux: decodificar no viewer
   e codificar no host — hoje só o sem perda), o clipboard (o GNOME não tem o
-  *data-control* do Wayland: o do Aylis cai no X11), a tela bloqueada (a
-  sessão aberta antes do bloqueio continua?), a escala fracionária (não testada) e o ícone do
+  *data-control* do Wayland: o do Aylis cai no X11), o vídeo da tela de
+  login, a escala fracionária (não testada) e o ícone do
   `.desktop` (que também faria o GNOME lembrar a permissão dos atalhos).

@@ -69,7 +69,14 @@ fn timestamp() -> String {
 }
 
 /// Pasta de logs do modo: da máquina (SYSTEM) ou do usuário.
+/// A variável que troca a pasta do log (o serviço da tela de login usa `/var/log/reflex`).
+pub const LOG_DIR_VAR: &str = "REFLEX_LOG_DIR";
+
 pub fn log_dir(machine: bool) -> PathBuf {
+    // O serviço da tela de login (root) grava o log fora da pasta do usuário.
+    if let Some(dir) = std::env::var_os(LOG_DIR_VAR).filter(|d| !d.is_empty()) {
+        return PathBuf::from(dir);
+    }
     let base = if machine { crate::platform::paths::machine_dir() } else { crate::platform::paths::user_dir() };
     base.join("logs")
 }

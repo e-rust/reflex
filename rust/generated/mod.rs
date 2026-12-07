@@ -16,6 +16,9 @@ pub mod video;
 #[path = "../src/forms/confirmar.rs"]
 pub mod confirmar;
 
+#[path = "../src/forms/senha.rs"]
+pub mod senha;
+
 /// Registra as classes dos forms (cada form aberto ganha a instância dele), os handlers e
 /// as classes dos pacotes de código.
 pub fn register(ui: &mut Ui) {
@@ -52,4 +55,9 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmConfirmar.btnPermitir_click", aylis::prelude::instances::form_handler(FrmConfirmar::btnPermitir_click));
     ui.register_handler("frmConfirmar.btnRecusar_click", aylis::prelude::instances::form_handler(FrmConfirmar::btnRecusar_click));
     ui.register_handler("frmConfirmar.tmrTempo_timer", aylis::prelude::instances::form_handler(FrmConfirmar::tmrTempo_timer));
+    ui.register_form_class("frmSenha", FrmSenha::bind);
+    ui.register_handler("frmSenha.frmSenha_show", aylis::prelude::instances::form_handler(FrmSenha::frmSenha_show));
+    ui.register_handler("frmSenha.frmSenha_window_created", aylis::prelude::instances::form_handler(FrmSenha::frmSenha_window_created));
+    ui.register_handler("frmSenha.btnEntrar_click", aylis::prelude::instances::form_handler(FrmSenha::btnEntrar_click));
+    ui.register_handler("frmSenha.btnCancelarSenha_click", aylis::prelude::instances::form_handler(FrmSenha::btnCancelarSenha_click));
 }

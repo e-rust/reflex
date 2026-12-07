@@ -33,6 +33,9 @@ pub struct HostDeps<S: Storage + Send + Sync + 'static> {
     pub user: Option<Arc<crate::host::user_bridge::UserBridge>>,
     /// O motor de captura, um só pra todas as conexões.
     pub hub: Arc<crate::host::hub::EngineHub>,
+    /// Aceita entrar pelo código de convite. O serviço da tela de login do
+    /// Linux não aceita: ele não grava, e o código não seria gasto.
+    pub invites: bool,
 }
 
 impl<S: Storage + Send + Sync + 'static> HostDeps<S> {
@@ -73,7 +76,8 @@ async fn despedir<R: tokio::io::AsyncRead + Unpin>(read: &mut R) {
 async fn handle(conn: Arc<dyn Connection>, deps: Arc<HostDeps<impl Storage + Send + Sync + 'static>>) -> Result<(), crate::host::HostError> {
     // O viewer abre o controle (bi) primeiro.
     let (mut write, mut read) = conn.accept_bi().await?;
-    let store = deps.store.load().map_err(|e| crate::host::HostError::Denied(e.to_string()))?;
+    let mut store = deps.store.load().map_err(|e| crate::host::HostError::Denied(e.to_string()))?;
+    store.config.allow_invites &= deps.invites;
     let session_id = deps.next_session_id.fetch_add(1, Ordering::Relaxed) + 1;
 
     let env = Env { store: &store, host_hello: deps.hello(), binding: conn.channel_binding(), now: crate::auth::unix_now() };
@@ -177,6 +181,7 @@ mod tests {
             next_session_id: Arc::new(AtomicU64::new(0)),
             user: None,
             hub: Arc::default(),
+            invites: true,
         };
         assert_eq!(deps.hello().caps.encoders.len(), 1);
         assert_eq!(deps.hello().proto, crate::proto::PROTOCOL_VERSION);

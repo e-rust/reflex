@@ -48,6 +48,10 @@ pub enum ViewerEvent {
     HostReport(String),
     /// O vídeo passou a chegar neste codec (no 1º quadro e a cada troca).
     VideoCodec { codec: Codec, width: u32, height: u32 },
+    /// A tela de lá pede a senha de `user` (bloqueada, ou a de login), ou voltou.
+    LockState { locked: bool, user: String, login_screen: bool },
+    /// A resposta à senha mandada (`Err` com o motivo da recusa).
+    UnlockResult(Result<(), String>),
 }
 
 /// Resultado do handshake do viewer.
@@ -256,6 +260,12 @@ pub async fn run(
             }
             Control::HostReport(line) => {
                 let _ = events.send(ViewerEvent::HostReport(line));
+            }
+            Control::LockState { locked, user, login_screen } => {
+                let _ = events.send(ViewerEvent::LockState { locked, user, login_screen });
+            }
+            Control::UnlockResult { ok, reason } => {
+                let _ = events.send(ViewerEvent::UnlockResult(if ok { Ok(()) } else { Err(reason) }));
             }
             _ => {}
         }

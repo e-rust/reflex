@@ -17,6 +17,8 @@ pub struct Screen {
 }
 
 /// O monitor gravado pela sessão do Mutter (por enquanto, o principal).
+/// Sem a sessão (tela de login, bloqueio) volta vazio: o motor tenta de novo
+/// a cada segundo e já avisa a falha de abrir a captura, sem inundar o log.
 pub fn monitors() -> Vec<Monitor> {
     match mutter::shared() {
         Ok(s) => {
@@ -24,7 +26,7 @@ pub fn monitors() -> Vec<Monitor> {
             vec![Monitor { id: 0, name: st.name.clone(), x: st.position.0, y: st.position.1, width: st.size.0, height: st.size.1, primary: true, virtual_display: false }]
         }
         Err(e) => {
-            log::warn!("monitores: {e}");
+            log::debug!("monitores: {e}");
             Vec::new()
         }
     }
@@ -65,7 +67,12 @@ impl Screen {
         crate::media::encode::open_encoder(cfg)
     }
 
+    /// A sessão do GNOME acabou (a tela bloqueou): `AccessLost`, e o motor
+    /// abre outra (que dá certo depois do desbloqueio).
     pub fn acquire(&mut self, wait_ms: u32) -> crate::media::Result<Option<FrameInfo>> {
+        if self.session.is_closed() {
+            return Err(crate::media::MediaError::AccessLost);
+        }
         self.capture.acquire(wait_ms)
     }
 

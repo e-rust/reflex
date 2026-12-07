@@ -21,6 +21,7 @@ mod confirmacao;
 mod escolha;
 mod identity;
 mod maquina;
+mod senha;
 mod sessao;
 mod video;
 

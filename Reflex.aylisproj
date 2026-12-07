@@ -18,6 +18,11 @@
       "name": "frmConfirmar",
       "file": "forms/confirmar.json",
       "auto_create": false
+    },
+    {
+      "name": "frmSenha",
+      "file": "forms/senha.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",
@@ -69,5 +74,6 @@
     "android": "core",
     "ios": "core",
     "web": "layout"
-  }
+  },
+  "sdk": "crates.io"
 }

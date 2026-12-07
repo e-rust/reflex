@@ -2,11 +2,12 @@
 //! usuário): a tela vira um fluxo do PipeWire e o teclado e o mouse entram por
 //! ela, sem pedir autorização na tela (docs/linux.md).
 //!
-//! Uma sessão só por processo ([`shared`]), aberta uma vez e mantida: com a
-//! tela bloqueada o GNOME recusa abrir outra, e ela acaba quando o processo
-//! que a criou sai do D-Bus.
+//! Uma sessão só por processo ([`shared`]), aberta uma vez e mantida. Ao
+//! bloquear a tela o GNOME a encerra (o sinal `Closed`), e com a tela
+//! bloqueada recusa abrir outra: depois do desbloqueio, [`shared`] abre uma nova.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -41,6 +42,8 @@ pub struct Session {
     rd: OwnedObjectPath,
     stream_path: OwnedObjectPath,
     pub stream: Stream,
+    /// O GNOME encerrou a sessão (tela bloqueada): não serve mais.
+    closed: Arc<AtomicBool>,
 }
 
 fn dbus(e: zbus::Error) -> String {
@@ -54,6 +57,7 @@ impl Session {
         let rd: OwnedObjectPath = call(&conn, RD, RD_PATH, RD, "CreateSession", &()).map_err(|e| {
             if e.contains("inhibited") { "o GNOME recusou a sessão de acesso remoto: a tela está bloqueada".to_string() } else { e }
         })?;
+        let closed = watch_closed(&conn, &rd)?;
         let id: String = property(&conn, RD, &rd, &format!("{RD}.Session"), "SessionId")?;
         let mut opts: HashMap<&str, Value> = HashMap::new();
         opts.insert("remote-desktop-session-id", Value::from(id.as_str()));
@@ -88,7 +92,12 @@ impl Session {
         let params: HashMap<String, OwnedValue> = property(&conn, SC, &stream_path, &format!("{SC}.Stream"), "Parameters")?;
         let stream = stream_from(node, &params);
         log::info!("Mutter: sessão {} gravando {} ({}x{} em {:?}), nó {node}", rd.as_str(), stream.name, stream.size.0, stream.size.1, stream.position);
-        Ok(Self { conn, rd, stream_path, stream })
+        Ok(Self { conn, rd, stream_path, stream, closed })
+    }
+
+    /// O GNOME encerrou a sessão (ao bloquear a tela): o fluxo parou e o input não entra.
+    pub fn is_closed(&self) -> bool {
+        self.closed.load(Ordering::Acquire)
     }
 
     fn notify(&self, method: &str, body: &(impl serde::Serialize + zbus::zvariant::DynamicType)) {
@@ -124,14 +133,40 @@ impl Drop for Session {
     }
 }
 
-/// A sessão do processo: abre na 1ª vez e fica (com a tela bloqueada não
-/// daria pra abrir outra). Falhou: a próxima chamada tenta de novo.
+/// Escuta o `Closed` da sessão `rd` (o GNOME a encerra ao bloquear a tela).
+fn watch_closed(conn: &Connection, rd: &OwnedObjectPath) -> Result<Arc<AtomicBool>, String> {
+    let rule = MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .interface(format!("{RD}.Session"))
+        .map_err(dbus)?
+        .member("Closed")
+        .map_err(dbus)?
+        .path(rd.clone())
+        .map_err(dbus)?
+        .build();
+    let signals = MessageIterator::for_match_rule(rule, conn, Some(1)).map_err(dbus)?;
+    let closed = Arc::new(AtomicBool::new(false));
+    let flag = closed.clone();
+    let path = rd.as_str().to_string();
+    std::thread::spawn(move || {
+        if signals.flatten().next().is_some() {
+            flag.store(true, Ordering::Release);
+            log::info!("Mutter: sessão {path} encerrada pelo GNOME (tela bloqueada?)");
+        }
+    });
+    Ok(closed)
+}
+
+/// A sessão do processo: abre na 1ª vez e fica enquanto o GNOME não a
+/// encerrar (com a tela bloqueada não daria pra abrir outra). Falhou ou
+/// acabou: a próxima chamada tenta abrir de novo.
 pub fn shared() -> Result<Arc<Session>, String> {
     static SHARED: Mutex<Option<Arc<Session>>> = Mutex::new(None);
     let mut slot = SHARED.lock().map_err(|_| "sessão do Mutter envenenada".to_string())?;
-    if let Some(s) = slot.as_ref() {
+    if let Some(s) = slot.as_ref().filter(|s| !s.is_closed()) {
         return Ok(s.clone());
     }
+    *slot = None;
     let s = Arc::new(Session::open()?);
     *slot = Some(s.clone());
     Ok(s)

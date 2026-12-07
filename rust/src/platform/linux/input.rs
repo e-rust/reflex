@@ -115,18 +115,33 @@ impl InputState {
 /// Injeta pela sessão do Mutter; solta o que ficou apertado ao acabar.
 pub struct Injector {
     session: Option<Arc<Session>>,
+    /// Sem sessão (a conexão começou com a tela bloqueada): quando tentar de novo.
+    retry_at: std::time::Instant,
     state: InputState,
 }
+
+/// Sem a sessão do Mutter, de quanto em quanto tentar abrir de novo.
+const RETRY: std::time::Duration = std::time::Duration::from_secs(2);
 
 impl Injector {
     pub fn spawn() -> Self {
         let session = mutter::shared().map_err(|e| log::warn!("input: {e}")).ok();
-        Self { session, state: InputState::default() }
+        Self { session, retry_at: std::time::Instant::now() + RETRY, state: InputState::default() }
     }
 
     /// `monitor` é o monitor gravado (o Mutter mede em pixels dele).
     pub fn apply(&mut self, input: Input, monitor: Rect, _virt: Rect) {
         let events = self.state.translate(input, monitor);
+        // O GNOME encerrou a sessão (a tela bloqueou): larga e pega a nova.
+        if self.session.as_ref().is_some_and(|s| s.is_closed()) {
+            self.session = None;
+            self.retry_at = std::time::Instant::now();
+        }
+        if self.session.is_none() && std::time::Instant::now() >= self.retry_at {
+            // A tela foi desbloqueada depois que a conexão começou: agora abre.
+            self.session = mutter::shared().ok();
+            self.retry_at = std::time::Instant::now() + RETRY;
+        }
         self.send(&events);
     }
 

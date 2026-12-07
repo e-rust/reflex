@@ -10,10 +10,12 @@
 //! Comuns aos dois:
 //! - [`clip`]: uma cópia do clipboard como viaja entre as máquinas;
 //! - [`files`]: árvore de arquivos copiados e leitura em blocos;
-//! - [`service_state`]: o estado do serviço do Reflex.
+//! - [`service_state`]: o estado do serviço do Reflex;
+//! - [`lock_state`]: a tela pede senha (o que o `lock` de cada sistema informa).
 
 pub mod clip;
 pub mod files;
+pub mod lock_state;
 pub mod service_state;
 
 #[cfg(windows)]

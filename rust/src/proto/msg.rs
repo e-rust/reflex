@@ -53,6 +53,15 @@ pub enum Control {
     /// código de convite" (o viewer responde com `InviteStart`, ou desiste se
     /// não tem código).
     InviteNeeded,
+    /// Host → viewer: a tela pede a senha de `user` (bloqueada, ou a tela de
+    /// login com `login_screen`); `locked` false quando volta a aparecer. Só o
+    /// Linux manda: no Windows a tela de bloqueio chega no vídeo.
+    LockState { locked: bool, user: String, login_screen: bool },
+    /// Viewer → host: a senha para desbloquear (ou entrar). Vai pela conexão
+    /// cifrada e não fica em log.
+    Unlock { password: String },
+    /// Host → viewer: a resposta ao `Unlock` (`reason`: o motivo da recusa).
+    UnlockResult { ok: bool, reason: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

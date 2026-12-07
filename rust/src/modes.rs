@@ -22,7 +22,7 @@ pub fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mode = args.first().map(String::as_str);
     let rc = match mode {
-        Some(m @ ("--service" | "--agent" | "--user" | "--install" | "--uninstall" | "--add-user" | "--status" | "--baixar-openh264")) => host_mode(m, &args[1..]),
+        Some(m @ ("--service" | "--agent" | "--user" | "--install" | "--uninstall" | "--add-user" | "--status" | "--baixar-openh264" | "--login-service" | "--install-login" | "--uninstall-login")) => host_mode(m, &args[1..]),
         Some("--my-id") => report(cli::my_id()),
         Some("--probe") => report(probe::run(&args[1..])),
         Some("--connect") => {
@@ -96,6 +96,8 @@ fn host_mode(mode: &str, args: &[String]) -> i32 {
         "--uninstall" => report(install::uninstall()),
         "--add-user" => report(cli::add_user(args)),
         "--status" => report(cli::status()),
+        // No Windows o serviço já atende a tela de login (roda como SYSTEM).
+        m @ ("--login-service" | "--install-login" | "--uninstall-login") => report(Err(format!("{m}: só existe no Linux (no Windows o serviço já atende a tela de login)"))),
         _ => report(install::download_openh264(args)),
     }
 }
@@ -115,6 +117,20 @@ fn host_mode(mode: &str, args: &[String]) -> i32 {
         "--uninstall" => report(install_linux::uninstall()),
         "--add-user" => report(cli::add_user(args)),
         "--status" => report(cli::status()),
+        // O serviço da tela de login (root, pelo systemd do sistema).
+        "--login-service" => {
+            logger::init("login", true);
+            match args.first() {
+                Some(user) => agent::run_login(user),
+                None => report(Err("uso: reflex --login-service <usuário>".into())),
+            }
+        }
+        // Pelo pkexec, a partir do --install: liga e desliga o serviço da tela de login.
+        "--install-login" => match args {
+            [user, home] => report(install_linux::install_login(user, home)),
+            _ => report(Err("uso: reflex --install-login <usuário> <pasta pessoal>".into())),
+        },
+        "--uninstall-login" => report(install_linux::uninstall_login()),
         other => report(Err(format!("{other}: não existe no Linux (o agente roda pelo systemd do usuário: reflex --install)"))),
     }
 }

@@ -14,6 +14,10 @@
     "frmPrincipal.edtEndereco_click": 2,
     "frmPrincipal.frmPrincipal_show": 2,
     "frmPrincipal.lstRecentes_change": 1,
+    "frmSenha.btnCancelarSenha_click": 1,
+    "frmSenha.btnEntrar_click": 1,
+    "frmSenha.frmSenha_show": 1,
+    "frmSenha.frmSenha_window_created": 1,
     "frmVideo.frmVideo_activate": 1,
     "frmVideo.frmVideo_close": 2,
     "frmVideo.frmVideo_deactivate": 1,
@@ -48,6 +52,10 @@
         "frmPrincipal/edtEndereco.on_click": "edtEndereco_click",
         "frmPrincipal/frmPrincipal.on_show": "frmPrincipal_show",
         "frmPrincipal/lstRecentes.on_change": "lstRecentes_change",
+        "frmSenha/btnCancelarSenha.on_click": "btnCancelarSenha_click",
+        "frmSenha/btnEntrar.on_click": "btnEntrar_click",
+        "frmSenha/frmSenha.on_show": "frmSenha_show",
+        "frmSenha/frmSenha.on_window_created": "frmSenha_window_created",
         "frmVideo/frmVideo.on_activate": "frmVideo_activate",
         "frmVideo/frmVideo.on_close": "frmVideo_close",
         "frmVideo/frmVideo.on_deactivate": "frmVideo_deactivate",
@@ -122,6 +130,22 @@
           "hash": "v2:08f405c7ac7916fe",
           "seen": 1
         },
+        "frmSenha.btnCancelarSenha_click": {
+          "hash": "v2:85f06c84f926bac3",
+          "seen": 1
+        },
+        "frmSenha.btnEntrar_click": {
+          "hash": "v2:54238f71681a0b9d",
+          "seen": 1
+        },
+        "frmSenha.frmSenha_show": {
+          "hash": "v2:2ff5c184522dbe6d",
+          "seen": 1
+        },
+        "frmSenha.frmSenha_window_created": {
+          "hash": "v2:cee50675327db141",
+          "seen": 1
+        },
         "frmVideo.frmVideo_activate": {
           "hash": "v2:217e004de1725d8f",
           "seen": 1
@@ -192,10 +216,12 @@
   "components": [
     "btnAtivar",
     "btnAtualizar",
+    "btnCancelarSenha",
     "btnCompartilhar",
     "btnConectar",
     "btnCopiarEnderecos",
     "btnCopiarId",
+    "btnEntrar",
     "btnPermitir",
     "btnRecusar",
     "chkPerguntar",
@@ -208,8 +234,10 @@
     "edtCodigo",
     "edtEndereco",
     "edtMeuId",
+    "edtSenha",
     "frmConfirmar",
     "frmPrincipal",
+    "frmSenha",
     "frmVideo",
     "fvTela",
     "imgCursor",
@@ -222,8 +250,10 @@
     "lblCursor",
     "lblEndereco",
     "lblEnderecos",
+    "lblErroSenha",
     "lblEscala",
     "lblIdMaquina",
+    "lblInstrucao",
     "lblMeuId",
     "lblNitidez",
     "lblOpcoes",
@@ -235,11 +265,13 @@
     "lblTituloConectar",
     "lblTituloConfirmar",
     "lblTituloMaquina",
+    "lblTituloSenha",
     "lblUsuarios",
     "lstRecentes",
     "lvUsuarios",
     "lyAtivar",
     "lyBotoes",
+    "lyBotoesSenha",
     "lyClipboard",
     "lyCompartilhar",
     "lyCor",

@@ -402,3 +402,4 @@ include!("components/classes/Timer.rs");
 include!("components/forms/principal.rs");
 include!("components/forms/video.rs");
 include!("components/forms/confirmar.rs");
+include!("components/forms/senha.rs");

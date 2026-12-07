@@ -6,13 +6,19 @@
 //! - [`service_ctrl`]: o serviço do usuário no systemd;
 //! - [`cpu`]: uso de CPU (`/proc/stat`);
 //! - [`clipboard`]: o clipboard (ainda sem sincronizar);
+//! - [`lock`]: a tela bloqueada, pelo logind, e o desbloqueio pela senha;
+//! - [`gdm`]: entrar na sessão de um usuário pela tela de login (o GDM);
+//! - [`pam`]: conferir a senha de um usuário pelo PAM;
 //! - `desktop`, `display`, `power`, `timer`: o que o motor do Windows ajusta
 //!   na tela e que no Linux não se aplica ou ainda não existe.
 
 pub mod clipboard;
 pub mod cpu;
+pub mod gdm;
 pub mod input;
+pub mod lock;
 pub mod mutter;
+pub mod pam;
 pub mod paths;
 pub mod secret;
 pub mod service_ctrl;

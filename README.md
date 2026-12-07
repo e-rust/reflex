@@ -95,7 +95,10 @@ Instalado, quem usa liga o acesso à máquina na aba **Esta máquina →
 Ativar acesso**: no Windows o UAC pede administrador, e o serviço é instalado
 a partir de `%ProgramFiles%\Reflex` (o exe e as DLLs vão para lá: o serviço roda
 como SYSTEM e não pode ficar numa pasta que o usuário grava); no Linux é o
-serviço do usuário no systemd, sem senha. Pela linha de comando é o mesmo
+serviço do usuário no systemd e, pedindo a senha de administrador uma vez, o
+`reflex-login` do sistema, que atende na tela de login: com a tela bloqueada
+ou sem ninguém logado, o viewer pede a senha do usuário da máquina e
+desbloqueia ou entra (sem vídeo até lá; ver [docs/linux.md](docs/linux.md)). Pela linha de comando é o mesmo
 `reflex --install` (como administrador no Windows), que também baixa o
 openh264 da Cisco (é a condição da licença de patente do H.264) e confere o
 hash.
