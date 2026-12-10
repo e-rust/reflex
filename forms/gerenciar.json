@@ -1,0 +1,107 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmGerenciar",
+    "caption": "Reflex — gerenciamento",
+    "position": "screen_center",
+    "border_style": "single",
+    "on_show": "frmGerenciar_show",
+    "width": 480,
+    "height": 430,
+    "padding": [24, 20],
+    "children": [
+      {
+        "class": "Label",
+        "name": "lblTituloGerenciar",
+        "text": "Entrar num gerenciador",
+        "wrap": true,
+        "height": 25,
+        "align": "top",
+        "auto_size": true,
+        "font_size": 18,
+        "font_weight": "semibold"
+      },
+      {
+        "class": "Label",
+        "name": "lblInstrucaoGerenciar",
+        "wrap": true,
+        "height": 0,
+        "align": "top",
+        "margins": [0, 10, 0, 0],
+        "auto_size": true,
+        "text_color": "text_muted"
+      },
+      {
+        "class": "Edit",
+        "name": "edtEnderecoGer",
+        "placeholder": "Endereço do gerenciador (IP ou nome)",
+        "height": 34,
+        "align": "top",
+        "margins": [0, 14, 0, 0]
+      },
+      {
+        "class": "Edit",
+        "name": "edtNomeGer",
+        "placeholder": "Nome do gerenciador (ex.: Escritório)",
+        "height": 34,
+        "align": "top",
+        "margins": [0, 14, 0, 0]
+      },
+      {
+        "class": "Edit",
+        "name": "edtSenhaGer",
+        "placeholder": "Senha do gerenciador",
+        "password": true,
+        "height": 34,
+        "align": "top",
+        "margins": [0, 10, 0, 0]
+      },
+      {
+        "class": "Edit",
+        "name": "edtConfirmarGer",
+        "placeholder": "A mesma senha de novo",
+        "password": true,
+        "height": 34,
+        "align": "top",
+        "margins": [0, 10, 0, 0]
+      },
+      {
+        "class": "Label",
+        "name": "lblErroGer",
+        "wrap": true,
+        "height": 0,
+        "align": "top",
+        "margins": [0, 8, 0, 0],
+        "auto_size": true,
+        "text_color": "danger"
+      },
+      {
+        "class": "Layout",
+        "name": "lyBotoesGer",
+        "height": 36,
+        "align": "bottom",
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnOkGer",
+            "text": "Entrar",
+            "default_button": true,
+            "width": 130,
+            "align": "right",
+            "margins": [8, 0, 0, 0],
+            "on_click": "btnOkGer_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCancelarGer",
+            "text": "Cancelar",
+            "width": 130,
+            "align": "right",
+            "on_click": "btnCancelarGer_click"
+          }
+        ]
+      }
+    ]
+  }
+}

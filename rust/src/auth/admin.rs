@@ -30,6 +30,7 @@ fn who(actor: &Actor) -> String {
         Actor::LocalUser => "local".into(),
         Actor::LocalAdmin => "admin-local".into(),
         Actor::RemoteMaster(id) => id.to_string(),
+        Actor::Gerenciador => "gerenciador".into(),
     }
 }
 
@@ -46,7 +47,7 @@ fn err(e: StoreError) -> AdminResponse {
 pub fn handle<S: Storage>(file: &SignedFile<S>, actor: &Actor, sessions: &dyn Sessions, req: AdminRequest, now: u64) -> AdminResponse {
     let by = who(actor);
     let result = match req {
-        AdminRequest::ListUsers => file.load().map(|d| AdminResponse::Users(d.users.iter().map(User::to_info).collect())),
+        AdminRequest::ListUsers => file.load().map(|d| AdminResponse::Users(d.usuarios_para_mostrar())),
         AdminRequest::GetConfig => file.load().map(|d| AdminResponse::Config(d.config)),
         AdminRequest::GetLog { since } => file.load().map(|d| AdminResponse::Log(d.log.into_iter().filter(|e| e.time >= since).collect())),
         AdminRequest::GetInvite => file.load().map(|d| {
@@ -84,6 +85,7 @@ pub fn handle<S: Storage>(file: &SignedFile<S>, actor: &Actor, sessions: &dyn Se
             Ok(AdminResponse::Ok)
         }),
         AdminRequest::SetSharing { enabled, level, confirm } => file.update(|d| {
+            d.conferir_gerencia(actor)?;
             if enabled {
                 if !d.config.allow_invites {
                     return Err(StoreError::NotAllowed("convites estão desligados nesta máquina"));
@@ -110,6 +112,21 @@ pub fn handle<S: Storage>(file: &SignedFile<S>, actor: &Actor, sessions: &dyn Se
                 Err(StoreError::NotFound)
             }
         }
+        AdminRequest::GetGerencia => file.load().map(|d| AdminResponse::Gerencia(d.gerencia.as_ref().map(|g| g.info()))),
+        // A tentativa errada também é gravada (conta para a espera e fica no
+        // log): o erro volta por dentro do `update`.
+        AdminRequest::SairDoGerenciamento { senha } => file
+            .update(|d| {
+                let nome = d.gerencia.as_ref().map(|g| g.gerenciador.nome.clone()).unwrap_or_default();
+                let r = d.sair_do_gerenciamento(actor, Some(&senha.0), now);
+                match &r {
+                    Ok(()) => d.log(now, &by, format!("tirou a máquina do gerenciamento de {nome}")),
+                    Err(StoreError::WrongPassword) => d.log(now, &by, "tentou tirar a máquina do gerenciamento com a senha errada"),
+                    Err(_) => {}
+                }
+                Ok(r.map(|()| AdminResponse::Ok))
+            })
+            .and_then(|r| r),
     };
     result.unwrap_or_else(err)
 }
@@ -118,7 +135,7 @@ pub fn handle<S: Storage>(file: &SignedFile<S>, actor: &Actor, sessions: &dyn Se
 mod tests {
     use super::*;
     use crate::auth::store::MemStorage;
-    use crate::proto::msg::{HostConfig, UserInfo};
+    use crate::proto::msg::{HostConfig, Senha, UserInfo};
     use crate::proto::perms::{Level, Perms};
 
     fn info(n: u8, level: Level) -> UserInfo {
@@ -202,6 +219,57 @@ mod tests {
         assert!(matches!(handle(&f, &Actor::LocalUser, &OneSession, AdminRequest::Disconnect { session_id: 7 }, 0), AdminResponse::Err(_)));
         assert_eq!(handle(&f, &Actor::LocalAdmin, &OneSession, AdminRequest::Disconnect { session_id: 7 }, 0), AdminResponse::Ok);
         assert!(matches!(handle(&f, &Actor::LocalAdmin, &OneSession, AdminRequest::Disconnect { session_id: 8 }, 0), AdminResponse::Err(_)));
+    }
+
+    fn gerenciado() -> SignedFile<MemStorage> {
+        use crate::auth::gerencia::{hash_leve, Gerenciador, Politica};
+        let f = file();
+        f.update(|d| {
+            let g = Gerenciador { nome: "Central".into(), endereco: "10.0.0.1:47900".into(), chave: AccessId::of_cert(&[200]) };
+            let p = Politica { numero: 3, entradas: vec![], grupos: vec![], config: HostConfig::default(), senha_saida: hash_leve("certa") };
+            d.entrar_no_gerenciamento(&Actor::LocalAdmin, g, p, 10)
+        })
+        .unwrap();
+        f
+    }
+
+    fn sair(f: &SignedFile<MemStorage>, senha: &str, now: u64) -> AdminResponse {
+        handle(f, &Actor::LocalAdmin, &NoSessions, AdminRequest::SairDoGerenciamento { senha: Senha(senha.into()) }, now)
+    }
+
+    #[test]
+    fn the_management_is_shown_to_anyone() {
+        assert_eq!(handle(&file(), &Actor::LocalUser, &NoSessions, AdminRequest::GetGerencia, 0), AdminResponse::Gerencia(None));
+        let AdminResponse::Gerencia(Some(g)) = handle(&gerenciado(), &Actor::LocalUser, &NoSessions, AdminRequest::GetGerencia, 0) else { panic!() };
+        assert_eq!((g.nome.as_str(), g.desde, g.politica), ("Central", 10, 3));
+    }
+
+    #[test]
+    fn a_managed_machine_refuses_local_changes_and_sharing() {
+        let f = gerenciado();
+        assert!(matches!(handle(&f, &Actor::LocalAdmin, &NoSessions, AdminRequest::AddUser(info(1, Level::View)), 0), AdminResponse::Err(_)));
+        let r = handle(&f, &Actor::LocalUser, &NoSessions, AdminRequest::SetSharing { enabled: true, level: Level::View, confirm: true }, 0);
+        assert!(matches!(r, AdminResponse::Err(e) if e.contains("gerenciada")));
+    }
+
+    #[test]
+    fn leaving_with_a_wrong_password_is_saved_and_logged() {
+        let f = gerenciado();
+        assert!(matches!(sair(&f, "errada", 20), AdminResponse::Err(e) if e.contains("senha")));
+        let d = f.load().unwrap();
+        assert_eq!(d.gerencia.as_ref().unwrap().tentativas.falhas, 1);
+        assert!(d.log.last().unwrap().text.contains("senha errada"));
+
+        assert_eq!(sair(&f, "certa", 30), AdminResponse::Ok);
+        let d = f.load().unwrap();
+        assert!(!d.gerenciada());
+        assert!(d.log.last().unwrap().text.contains("Central"));
+    }
+
+    #[test]
+    fn the_password_does_not_show_in_logs() {
+        let req = AdminRequest::SairDoGerenciamento { senha: Senha("segredo".into()) };
+        assert!(!format!("{req:?}").contains("segredo"));
     }
 
     #[test]

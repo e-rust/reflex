@@ -87,6 +87,8 @@ fn print_response(res: AdminResponse) -> Result<(), String> {
         AdminResponse::Config(c) => println!("{c:#?}"),
         AdminResponse::Log(entries) => entries.iter().for_each(|e| println!("{e:?}")),
         AdminResponse::Invite(i) => println!("{i:?}"),
+        AdminResponse::Gerencia(None) => println!("Esta máquina não é gerenciada."),
+        AdminResponse::Gerencia(Some(g)) => println!("Gerenciada por {} ({}), política {}", g.nome, g.endereco, g.politica),
         AdminResponse::Err(e) => return Err(e),
     }
     Ok(())

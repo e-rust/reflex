@@ -24,6 +24,22 @@ pub enum Denied {
     Paused,
     #[error("convites estão desligados nesta máquina")]
     InvitesDisabled,
+    #[error("a sua conta do domínio não está em nenhum grupo com acesso a esta máquina")]
+    OutsideGroups,
+    #[error("esta máquina só aceita a conta do domínio pelo Kerberos (o NTLM está desligado)")]
+    KerberosOnly,
+}
+
+/// As permissões `p`, menos o que a máquina desligou.
+pub(crate) fn mask(cfg: &crate::proto::msg::HostConfig, p: Perms) -> Perms {
+    let mut p = p;
+    if !cfg.allow_clipboard {
+        p = p.without(Perms::CLIPBOARD);
+    }
+    if !cfg.allow_files {
+        p = p.without(Perms::FILES);
+    }
+    p
 }
 
 /// Decide o acesso de `peer`. `invite_proven` = provou o código de convite (SPAKE2).
@@ -34,16 +50,7 @@ pub enum Denied {
 pub fn decide(store: &StoreData, peer: &AccessId, invite_proven: bool, now: u64) -> Result<Grant, Denied> {
     let cfg = &store.config;
     let paused = cfg.paused_until > now;
-    let mask = |p: Perms| {
-        let mut p = p;
-        if !cfg.allow_clipboard {
-            p = p.without(Perms::CLIPBOARD);
-        }
-        if !cfg.allow_files {
-            p = p.without(Perms::FILES);
-        }
-        p
-    };
+    let mask = |p: Perms| mask(cfg, p);
 
     if let Some(user) = store.find(peer) {
         if user.level.is_master() {

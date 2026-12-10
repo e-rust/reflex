@@ -1,0 +1,103 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmPessoa",
+    "caption": "Reflex — pessoa",
+    "position": "screen_center",
+    "border_style": "single",
+    "on_show": "frmPessoa_show",
+    "width": 480,
+    "height": 420,
+    "padding": [24, 20],
+    "children": [
+      {
+        "class": "Label",
+        "name": "lblTituloPessoa",
+        "text": "Pessoa",
+        "height": 25,
+        "align": "top",
+        "auto_size": true,
+        "font_size": 18,
+        "font_weight": "semibold"
+      },
+      {
+        "class": "Label",
+        "name": "lblNomePessoa",
+        "text": "Nome",
+        "align": "top",
+        "margins": [0, 12, 0, 0],
+        "auto_size": true
+      },
+      {
+        "class": "Edit",
+        "name": "edtNomePessoa",
+        "placeholder": "ex.: Ana (Suporte)",
+        "height": 34,
+        "align": "top",
+        "margins": [0, 6, 0, 0]
+      },
+      {
+        "class": "Label",
+        "name": "lblIdsPessoa",
+        "text": "IDs dos viewers dela, um por linha (o \"Meu ID\" da aba Conectar de cada computador)",
+        "wrap": true,
+        "height": 38,
+        "align": "top",
+        "margins": [0, 12, 0, 0],
+        "auto_size": true
+      },
+      {
+        "class": "Layout",
+        "name": "lyBotoesPessoa",
+        "height": 36,
+        "align": "bottom",
+        "margins": [0, 12, 0, 0],
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnSalvarPessoa",
+            "text": "Salvar",
+            "default_button": true,
+            "width": 130,
+            "align": "right",
+            "margins": [8, 0, 0, 0],
+            "on_click": "btnSalvarPessoa_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCancelarPessoa",
+            "text": "Cancelar",
+            "width": 130,
+            "align": "right",
+            "on_click": "btnCancelarPessoa_click"
+          }
+        ]
+      },
+      {
+        "class": "Label",
+        "name": "lblErroPessoa",
+        "wrap": true,
+        "height": 0,
+        "align": "bottom",
+        "margins": [0, 6, 0, 0],
+        "auto_size": true,
+        "text_color": "danger"
+      },
+      {
+        "class": "CheckBox",
+        "name": "chkAtivaPessoa",
+        "text": "Ativa (desmarque para suspender o acesso)",
+        "checked": true,
+        "align": "bottom",
+        "margins": [0, 8, 0, 0]
+      },
+      {
+        "class": "Memo",
+        "name": "mmoIdsPessoa",
+        "align": "client",
+        "margins": [0, 6, 0, 0]
+      }
+    ]
+  }
+}

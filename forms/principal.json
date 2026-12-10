@@ -7,7 +7,7 @@
     "position": "screen_center",
     "on_show": "frmPrincipal_show",
     "width": 500,
-    "height": 680,
+    "height": 760,
     "children": [
       {
         "class": "TabControl",
@@ -388,7 +388,7 @@
               {
                 "class": "ListView",
                 "name": "lvUsuarios",
-                "height": 170,
+                "height": 150,
                 "align": "top",
                 "margins": [0, 6, 0, 0]
               },
@@ -423,6 +423,421 @@
                     "wrap": true,
                     "align": "client",
                     "margins": [12, 0, 0, 0]
+                  }
+                ]
+              },
+              {
+                "class": "Label",
+                "name": "lblGerenciaTitulo",
+                "text": "Gerenciamento",
+                "align": "top",
+                "margins": [0, 14, 0, 0],
+                "auto_size": true,
+                "font_weight": "semibold"
+              },
+              {
+                "class": "Label",
+                "name": "lblGerencia",
+                "text": "Verificando…",
+                "wrap": true,
+                "align": "top",
+                "margins": [0, 6, 0, 0],
+                "auto_size": true,
+                "text_color": "text_muted"
+              },
+              {
+                "class": "Label",
+                "name": "lblGerenciadorAqui",
+                "wrap": true,
+                "height": 0,
+                "align": "top",
+                "margins": [0, 4, 0, 0],
+                "auto_size": true,
+                "text_color": "text_muted"
+              },
+              {
+                "class": "Layout",
+                "name": "lyGerencia",
+                "height": 36,
+                "align": "top",
+                "margins": [0, 8, 0, 0],
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnGerenciar",
+                    "text": "Entrar num gerenciador…",
+                    "width": 215,
+                    "align": "left",
+                    "enabled": false,
+                    "on_click": "btnGerenciar_click"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnGerenciadorAqui",
+                    "text": "Criar um gerenciador aqui…",
+                    "width": 215,
+                    "align": "right",
+                    "enabled": false,
+                    "on_click": "btnGerenciadorAqui_click"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "class": "TabItem",
+            "name": "tabContatos",
+            "caption": "Contatos",
+            "padding": [24, 16],
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblTituloContatos",
+                "text": "Contatos",
+                "height": 27,
+                "align": "top",
+                "auto_size": true,
+                "font_size": 20,
+                "font_weight": "semibold"
+              },
+              {
+                "class": "Label",
+                "name": "lblExplicaContatos",
+                "text": "As máquinas que você pode acessar, segundo o gerenciador da rede. Só aparecem as liberadas para você.",
+                "wrap": true,
+                "height": 38,
+                "align": "top",
+                "margins": [0, 8, 0, 0],
+                "auto_size": true,
+                "text_color": "text_muted"
+              },
+              {
+                "class": "Label",
+                "name": "lblGerenciadorContatos",
+                "text": "Gerenciador (IP ou nome)",
+                "align": "top",
+                "margins": [0, 14, 0, 0],
+                "auto_size": true
+              },
+              {
+                "class": "Layout",
+                "name": "lyGerenciadorContatos",
+                "height": 34,
+                "align": "top",
+                "margins": [0, 6, 0, 0],
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnContatosAtualizar",
+                    "text": "Atualizar",
+                    "width": 110,
+                    "align": "right",
+                    "margins": [8, 0, 0, 0],
+                    "on_click": "btnContatosAtualizar_click"
+                  },
+                  {
+                    "class": "Edit",
+                    "name": "edtGerenciador",
+                    "placeholder": "ex.: 192.168.0.2 ou SERVIDOR",
+                    "align": "client"
+                  }
+                ]
+              },
+              {
+                "class": "Label",
+                "name": "lblContatos",
+                "wrap": true,
+                "height": 0,
+                "align": "top",
+                "margins": [0, 6, 0, 0],
+                "auto_size": true,
+                "text_color": "text_muted"
+              },
+              {
+                "class": "Layout",
+                "name": "lyContatoBotoes",
+                "height": 36,
+                "align": "bottom",
+                "margins": [0, 8, 0, 0],
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnContatoConectar",
+                    "text": "Conectar",
+                    "width": 130,
+                    "align": "right",
+                    "enabled": false,
+                    "on_click": "btnContatoConectar_click"
+                  }
+                ]
+              },
+              {
+                "class": "ListView",
+                "name": "lvContatos",
+                "on_change": "lvContatos_change",
+                "align": "client",
+                "margins": [0, 8, 0, 0],
+                "on_dbl_click": "lvContatos_dbl_click"
+              }
+            ]
+          },
+          {
+            "class": "TabItem",
+            "name": "tabGerenciamento",
+            "caption": "Gerenciamento",
+            "padding": [24, 16],
+            "children": [
+              {
+                "class": "Layout",
+                "name": "lyTituloGer",
+                "height": 36,
+                "align": "top",
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnGerAtualizar",
+                    "text": "Atualizar",
+                    "width": 110,
+                    "align": "right",
+                    "on_click": "btnGerAtualizar_click"
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblTituloGer",
+                    "text": "Gerenciamento",
+                    "align": "client",
+                    "font_size": 20,
+                    "font_weight": "semibold"
+                  }
+                ]
+              },
+              {
+                "class": "Label",
+                "name": "lblGerStatus",
+                "text": "Para gerenciar, informe o gerenciador na aba Contatos e clique em Atualizar.",
+                "wrap": true,
+                "height": 38,
+                "align": "top",
+                "margins": [0, 8, 0, 0],
+                "auto_size": true,
+                "text_color": "text_muted"
+              },
+              {
+                "class": "TabControl",
+                "name": "tabGer",
+                "align": "client",
+                "margins": [0, 10, 0, 0],
+                "children": [
+                  {
+                    "class": "TabItem",
+                    "name": "tabGerMaquinas",
+                    "caption": "Máquinas",
+                    "padding": [0, 8],
+                    "children": [
+                      {
+                        "class": "Layout",
+                        "name": "lyMaquinaBotoes",
+                        "height": 36,
+                        "align": "bottom",
+                        "margins": [0, 8, 0, 0],
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnMaquinaEditar",
+                            "text": "Etiquetas e opções…",
+                            "width": 170,
+                            "align": "left",
+                            "on_click": "btnMaquinaEditar_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnMaquinaRemover",
+                            "text": "Tirar do gerenciamento",
+                            "width": 180,
+                            "align": "right",
+                            "on_click": "btnMaquinaRemover_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "ListView",
+                        "name": "lvMaquinas",
+                        "align": "client"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabGerPessoas",
+                    "caption": "Pessoas",
+                    "padding": [0, 8],
+                    "children": [
+                      {
+                        "class": "Layout",
+                        "name": "lyPessoaBotoes",
+                        "height": 36,
+                        "align": "bottom",
+                        "margins": [0, 8, 0, 0],
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnPessoaNova",
+                            "text": "Nova…",
+                            "width": 100,
+                            "align": "left",
+                            "on_click": "btnPessoaNova_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnPessoaEditar",
+                            "text": "Alterar…",
+                            "width": 100,
+                            "align": "left",
+                            "margins": [8, 0, 0, 0],
+                            "on_click": "btnPessoaEditar_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnPessoaRemover",
+                            "text": "Remover",
+                            "width": 100,
+                            "align": "right",
+                            "on_click": "btnPessoaRemover_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "ListView",
+                        "name": "lvPessoas",
+                        "align": "client",
+                        "on_dbl_click": "btnPessoaEditar_click"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabGerRegras",
+                    "caption": "Regras",
+                    "padding": [0, 8],
+                    "children": [
+                      {
+                        "class": "Layout",
+                        "name": "lyRegraBotoes",
+                        "height": 36,
+                        "align": "bottom",
+                        "margins": [0, 8, 0, 0],
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnRegraNova",
+                            "text": "Nova…",
+                            "width": 100,
+                            "align": "left",
+                            "on_click": "btnRegraNova_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnRegraEditar",
+                            "text": "Alterar…",
+                            "width": 100,
+                            "align": "left",
+                            "margins": [8, 0, 0, 0],
+                            "on_click": "btnRegraEditar_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnRegraRemover",
+                            "text": "Remover",
+                            "width": 100,
+                            "align": "right",
+                            "on_click": "btnRegraRemover_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "ListView",
+                        "name": "lvRegras",
+                        "align": "client",
+                        "on_dbl_click": "btnRegraEditar_click"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabGerRegistro",
+                    "caption": "Registro",
+                    "padding": [0, 8],
+                    "children": [
+                      {
+                        "class": "Memo",
+                        "name": "mmoRegistro",
+                        "read_only": true,
+                        "align": "client",
+                        "font_size": 12
+                      }
+                    ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabGerAjustes",
+                    "caption": "Gerentes",
+                    "padding": [0, 8],
+                    "children": [
+                      {
+                        "class": "Layout",
+                        "name": "lyGerenteNovo",
+                        "height": 34,
+                        "align": "top",
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnGerenteAdicionar",
+                            "text": "Adicionar",
+                            "width": 110,
+                            "align": "right",
+                            "margins": [8, 0, 0, 0],
+                            "on_click": "btnGerenteAdicionar_click"
+                          },
+                          {
+                            "class": "Edit",
+                            "name": "edtGerenteNovo",
+                            "placeholder": "ID do viewer do novo gerente (XXXX-XXXX-XXXX-XXXX)",
+                            "align": "client"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Layout",
+                        "name": "lyGerenteBotoes",
+                        "height": 36,
+                        "align": "bottom",
+                        "margins": [0, 8, 0, 0],
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnTrocarSenha",
+                            "text": "Trocar a senha…",
+                            "width": 150,
+                            "align": "left",
+                            "on_click": "btnTrocarSenha_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnGerenteRemover",
+                            "text": "Tirar dos gerentes",
+                            "width": 150,
+                            "align": "right",
+                            "on_click": "btnGerenteRemover_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "ListView",
+                        "name": "lvGerentes",
+                        "align": "client",
+                        "margins": [0, 8, 0, 0]
+                      }
+                    ]
                   }
                 ]
               }

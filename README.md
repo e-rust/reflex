@@ -112,6 +112,54 @@ deixar entrar" marcado, quem usar o código espera alguém na máquina clicar
 Quem vai acessar digita o código em **Conectar → Código de convite** (vazio
 entra pela chave, para quem já está cadastrado lá).
 
+### Conta do domínio (Active Directory)
+
+Numa empresa com AD, o administrador define por GPO quais **grupos** acessam
+quais máquinas, sem cadastrar ID nenhum. Quem conecta prova a conta pelo
+**Kerberos**: num computador do domínio, com o próprio login do Windows, sem
+digitar senha; fora dele, o Reflex pede `EMPRESA\usuário` (ou
+`usuário@empresa.local`) e a senha. A máquina confere os grupos da conta
+(grupos dentro de grupos valem) e dá o nível do maior: **só ver**,
+**controle total** ou **master**. O nome do usuário vai para o log e para a
+pergunta "deixar entrar?".
+
+- **Windows (a máquina acessada):** `reflex --politicas <pasta>` grava o
+  modelo da GPO (`reflex.admx`, com `pt-BR` e `en-US`). Copie para
+  `%SystemRoot%\PolicyDefinitions` ou para o Central Store do domínio, e
+  configure em *Configuração do Computador → Modelos Administrativos → Reflex
+  → Acesso pela conta do domínio*: os grupos de cada nível e as opções
+  (pedir confirmação, somente Kerberos, somente a conta do domínio). O
+  serviço roda como SYSTEM e aceita os tickets em nome da conta do
+  computador (`HOST/<nome DNS>`): não precisa de SPN nem de conta de serviço.
+  A política fica em `HKLM\SOFTWARE\Policies\Reflex\Dominio` e vale na
+  próxima conexão.
+- **Linux (a máquina acessada):** a máquina entra no domínio pelo
+  `realm join` (sssd), e o administrador cria `/etc/reflex/dominio.json`:
+
+  ```json
+  {
+    "ver": ["EMPRESA\\Atendimento"],
+    "controle_total": ["suporte@empresa.local"],
+    "master": ["EMPRESA\\TI"],
+    "pedir_confirmacao": false,
+    "somente_kerberos": true,
+    "exigir_dominio": false
+  }
+  ```
+
+  Quem aceita os tokens é o serviço `reflex-login` (root, o mesmo da tela de
+  login, instalado pelo "Ativar acesso"): só ele lê o `/etc/krb5.keytab`. O
+  agente da sessão pede a ele por `/run/reflex/dominio.sock`. Os grupos vêm
+  do NSS (o sssd traz os do AD).
+- **Quem acessa** usa o Reflex normalmente: vazio no código de convite. O
+  viewer do Linux usa o ticket do login (sssd) ou do `kinit`.
+
+Os tokens vão amarrados ao canal TLS da conexão (*channel binding*): um token
+levado para outra conexão não vale. Com **somente Kerberos**, o NTLM é
+recusado (fora do domínio, o Negotiate do Windows cai nele). Com **somente a
+conta do domínio**, os IDs cadastrados e o convite deixam de valer naquela
+máquina.
+
 ## Uso
 
 ```

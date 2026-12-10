@@ -36,6 +36,17 @@ pub struct SessionParams {
     pub user: Option<Arc<crate::host::user_bridge::UserBridge>>,
     /// O motor da máquina, compartilhado com as outras conexões.
     pub hub: Arc<EngineHub>,
+    /// Avisos a mandar ao viewer (`Control::Aviso`): o vigia do horário de
+    /// uma máquina gerenciada.
+    pub avisos: Option<tokio::sync::mpsc::UnboundedReceiver<String>>,
+}
+
+/// O próximo aviso; sem canal, nunca.
+async fn proximo_aviso(avisos: &mut Option<tokio::sync::mpsc::UnboundedReceiver<String>>) -> Option<String> {
+    match avisos {
+        Some(rx) => rx.recv().await,
+        None => std::future::pending().await,
+    }
 }
 
 /// Teto de quadros/s do encode por CPU em máquina fraca (1–2 núcleos): o
@@ -180,7 +191,8 @@ async fn watch_lock(tx: tokio::sync::mpsc::UnboundedSender<crate::platform::lock
 }
 
 /// Roda a sessão até o viewer desconectar ou o controle fechar.
-pub async fn serve(conn: Arc<dyn Connection>, params: SessionParams, initial: SessionConfig, control: ControlStreams, admin: Option<AdminFn>) -> Result<(), crate::host::HostError> {
+pub async fn serve(conn: Arc<dyn Connection>, mut params: SessionParams, initial: SessionConfig, control: ControlStreams, admin: Option<AdminFn>) -> Result<(), crate::host::HostError> {
+    let mut avisos = params.avisos.take();
     let cfg = resolve_engine_config(&initial, &params).map_err(crate::host::HostError::Denied)?;
     // O motor é um só pra todas as conexões: entra na lista de quem assiste.
     let hub = params.hub.clone();
@@ -237,6 +249,12 @@ pub async fn serve(conn: Arc<dyn Connection>, params: SessionParams, initial: Se
             }
             Some(line) = reports.recv() => {
                 if write_msg(&mut write, &Control::HostReport(line)).await.is_err() {
+                    break;
+                }
+                continue;
+            }
+            Some(texto) = proximo_aviso(&mut avisos) => {
+                if write_msg(&mut write, &Control::Aviso { texto }).await.is_err() {
                     break;
                 }
                 continue;
@@ -435,6 +453,7 @@ mod tests {
             id: 1,
             user: None,
             hub: Arc::default(),
+            avisos: None,
         }
     }
 

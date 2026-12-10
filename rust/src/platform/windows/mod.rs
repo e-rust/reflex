@@ -23,6 +23,7 @@ pub mod driver_trust;
 pub mod elevation;
 pub mod input;
 pub mod lock;
+pub mod negociar;
 pub mod paths;
 pub mod pipe;
 pub mod power;

@@ -19,6 +19,21 @@ pub mod confirmar;
 #[path = "../src/forms/senha.rs"]
 pub mod senha;
 
+#[path = "../src/forms/dominio.rs"]
+pub mod dominio;
+
+#[path = "../src/forms/gerenciar.rs"]
+pub mod gerenciar;
+
+#[path = "../src/forms/pessoa.rs"]
+pub mod pessoa;
+
+#[path = "../src/forms/regra.rs"]
+pub mod regra;
+
+#[path = "../src/forms/maquina_ger.rs"]
+pub mod maquina_ger;
+
 /// Registra as classes dos forms (cada form aberto ganha a instância dele), os handlers e
 /// as classes dos pacotes de código.
 pub fn register(ui: &mut Ui) {
@@ -31,6 +46,24 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmPrincipal.btnAtivar_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnAtivar_click));
     ui.register_handler("frmPrincipal.btnCopiarEnderecos_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnCopiarEnderecos_click));
     ui.register_handler("frmPrincipal.btnCompartilhar_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnCompartilhar_click));
+    ui.register_handler("frmPrincipal.btnGerenciar_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnGerenciar_click));
+    ui.register_handler("frmPrincipal.btnGerenciadorAqui_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnGerenciadorAqui_click));
+    ui.register_handler("frmPrincipal.btnContatosAtualizar_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnContatosAtualizar_click));
+    ui.register_handler("frmPrincipal.btnContatoConectar_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnContatoConectar_click));
+    ui.register_handler("frmPrincipal.lvContatos_change", aylis::prelude::instances::form_handler(FrmPrincipal::lvContatos_change));
+    ui.register_handler("frmPrincipal.lvContatos_dbl_click", aylis::prelude::instances::form_handler(FrmPrincipal::lvContatos_dbl_click));
+    ui.register_handler("frmPrincipal.btnGerAtualizar_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnGerAtualizar_click));
+    ui.register_handler("frmPrincipal.btnMaquinaEditar_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnMaquinaEditar_click));
+    ui.register_handler("frmPrincipal.btnMaquinaRemover_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnMaquinaRemover_click));
+    ui.register_handler("frmPrincipal.btnPessoaNova_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnPessoaNova_click));
+    ui.register_handler("frmPrincipal.btnPessoaEditar_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnPessoaEditar_click));
+    ui.register_handler("frmPrincipal.btnPessoaRemover_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnPessoaRemover_click));
+    ui.register_handler("frmPrincipal.btnRegraNova_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnRegraNova_click));
+    ui.register_handler("frmPrincipal.btnRegraEditar_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnRegraEditar_click));
+    ui.register_handler("frmPrincipal.btnRegraRemover_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnRegraRemover_click));
+    ui.register_handler("frmPrincipal.btnGerenteAdicionar_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnGerenteAdicionar_click));
+    ui.register_handler("frmPrincipal.btnTrocarSenha_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnTrocarSenha_click));
+    ui.register_handler("frmPrincipal.btnGerenteRemover_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnGerenteRemover_click));
     ui.register_handler("frmPrincipal.lstRecentes_change", aylis::prelude::instances::form_handler(FrmPrincipal::lstRecentes_change));
     ui.register_form_class("frmVideo", FrmVideo::bind);
     ui.register_handler("frmVideo.frmVideo_show", aylis::prelude::instances::form_handler(FrmVideo::frmVideo_show));
@@ -60,4 +93,25 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmSenha.frmSenha_window_created", aylis::prelude::instances::form_handler(FrmSenha::frmSenha_window_created));
     ui.register_handler("frmSenha.btnEntrar_click", aylis::prelude::instances::form_handler(FrmSenha::btnEntrar_click));
     ui.register_handler("frmSenha.btnCancelarSenha_click", aylis::prelude::instances::form_handler(FrmSenha::btnCancelarSenha_click));
+    ui.register_form_class("frmDominio", FrmDominio::bind);
+    ui.register_handler("frmDominio.frmDominio_show", aylis::prelude::instances::form_handler(FrmDominio::frmDominio_show));
+    ui.register_handler("frmDominio.frmDominio_window_created", aylis::prelude::instances::form_handler(FrmDominio::frmDominio_window_created));
+    ui.register_handler("frmDominio.btnEntrarDominio_click", aylis::prelude::instances::form_handler(FrmDominio::btnEntrarDominio_click));
+    ui.register_handler("frmDominio.btnCancelarDominio_click", aylis::prelude::instances::form_handler(FrmDominio::btnCancelarDominio_click));
+    ui.register_form_class("frmGerenciar", FrmGerenciar::bind);
+    ui.register_handler("frmGerenciar.frmGerenciar_show", aylis::prelude::instances::form_handler(FrmGerenciar::frmGerenciar_show));
+    ui.register_handler("frmGerenciar.btnOkGer_click", aylis::prelude::instances::form_handler(FrmGerenciar::btnOkGer_click));
+    ui.register_handler("frmGerenciar.btnCancelarGer_click", aylis::prelude::instances::form_handler(FrmGerenciar::btnCancelarGer_click));
+    ui.register_form_class("frmPessoa", FrmPessoa::bind);
+    ui.register_handler("frmPessoa.frmPessoa_show", aylis::prelude::instances::form_handler(FrmPessoa::frmPessoa_show));
+    ui.register_handler("frmPessoa.btnSalvarPessoa_click", aylis::prelude::instances::form_handler(FrmPessoa::btnSalvarPessoa_click));
+    ui.register_handler("frmPessoa.btnCancelarPessoa_click", aylis::prelude::instances::form_handler(FrmPessoa::btnCancelarPessoa_click));
+    ui.register_form_class("frmRegra", FrmRegra::bind);
+    ui.register_handler("frmRegra.frmRegra_show", aylis::prelude::instances::form_handler(FrmRegra::frmRegra_show));
+    ui.register_handler("frmRegra.btnSalvarRegra_click", aylis::prelude::instances::form_handler(FrmRegra::btnSalvarRegra_click));
+    ui.register_handler("frmRegra.btnCancelarRegra_click", aylis::prelude::instances::form_handler(FrmRegra::btnCancelarRegra_click));
+    ui.register_form_class("frmMaquinaGer", FrmMaquinaGer::bind);
+    ui.register_handler("frmMaquinaGer.frmMaquinaGer_show", aylis::prelude::instances::form_handler(FrmMaquinaGer::frmMaquinaGer_show));
+    ui.register_handler("frmMaquinaGer.btnSalvarMaquinaGer_click", aylis::prelude::instances::form_handler(FrmMaquinaGer::btnSalvarMaquinaGer_click));
+    ui.register_handler("frmMaquinaGer.btnCancelarMaquinaGer_click", aylis::prelude::instances::form_handler(FrmMaquinaGer::btnCancelarMaquinaGer_click));
 }

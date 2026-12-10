@@ -9,6 +9,7 @@
 //! - [`lock`]: a tela bloqueada, pelo logind, e o desbloqueio pela senha;
 //! - [`gdm`]: entrar na sessão de um usuário pela tela de login (o GDM);
 //! - [`pam`]: conferir a senha de um usuário pelo PAM;
+//! - [`negociar`]: a conta do domínio (Kerberos pelo GSSAPI) e a política;
 //! - `desktop`, `display`, `power`, `timer`: o que o motor do Windows ajusta
 //!   na tela e que no Linux não se aplica ou ainda não existe.
 
@@ -18,6 +19,7 @@ pub mod gdm;
 pub mod input;
 pub mod lock;
 pub mod mutter;
+pub mod negociar;
 pub mod pam;
 pub mod paths;
 pub mod secret;

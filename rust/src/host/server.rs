@@ -36,6 +36,8 @@ pub struct HostDeps<S: Storage + Send + Sync + 'static> {
     /// Aceita entrar pelo código de convite. O serviço da tela de login do
     /// Linux não aceita: ele não grava, e o código não seria gasto.
     pub invites: bool,
+    /// A conta do domínio, lida a cada conexão (a GPO muda sem reiniciar).
+    pub dominio: Arc<dyn Fn() -> Option<crate::auth::dominio::DominioHost> + Send + Sync>,
 }
 
 impl<S: Storage + Send + Sync + 'static> HostDeps<S> {
@@ -76,19 +78,24 @@ async fn despedir<R: tokio::io::AsyncRead + Unpin>(read: &mut R) {
 async fn handle(conn: Arc<dyn Connection>, deps: Arc<HostDeps<impl Storage + Send + Sync + 'static>>) -> Result<(), crate::host::HostError> {
     // O viewer abre o controle (bi) primeiro.
     let (mut write, mut read) = conn.accept_bi().await?;
-    let mut store = deps.store.load().map_err(|e| crate::host::HostError::Denied(e.to_string()))?;
+    // Numa máquina gerenciada, vale o que a política libera agora (o horário).
+    let agora = crate::auth::gerencia::Agora::local();
+    let gravado = deps.store.load().map_err(|e| crate::host::HostError::Denied(e.to_string()))?;
+    let gerenciada = gravado.gerenciada();
+    let mut store = gravado.vigente(&agora);
     store.config.allow_invites &= deps.invites;
     let session_id = deps.next_session_id.fetch_add(1, Ordering::Relaxed) + 1;
 
-    let env = Env { store: &store, host_hello: deps.hello(), binding: conn.channel_binding(), now: crate::auth::unix_now() };
+    let dominio = crate::gerencia::host::dominio_host(&store, &agora, (deps.dominio)());
+    let env = Env { store: &store, host_hello: deps.hello(), binding: conn.channel_binding(), now: crate::auth::unix_now(), dominio };
     let peer_cert = conn.peer_cert();
     let confirm = deps.confirm.clone();
     let outcome = handshake::run(&mut write, &mut read, &env, &peer_cert, session_id, |grant| async move { confirm(grant).await.unwrap_or(false) })
         .await
         .map_err(|e| crate::host::HostError::Denied(e.to_string()))?;
 
-    let (peer, grant, mut decoders) = match outcome {
-        Outcome::Granted { peer, grant, decoders, .. } => (peer, grant, decoders),
+    let (peer, grant, mut decoders, autenticado) = match outcome {
+        Outcome::Granted { peer, grant, decoders, dominio, .. } => (peer, grant, decoders, dominio),
         Outcome::Denied(reason) => {
             log::info!("sessão {session_id}: recusada ({reason}) de {}", conn.remote_addr());
             despedir(&mut read).await;
@@ -132,6 +139,17 @@ async fn handle(conn: Arc<dyn Connection>, deps: Arc<HostDeps<impl Storage + Sen
     if decoders.is_empty() {
         decoders.push(crate::proto::codec::CodecCap { codec: crate::proto::codec::Codec::H264, hw: false });
     }
+    // Máquina gerenciada: o vigia avisa perto do fim do horário e fecha a
+    // sessão quando o acesso acaba.
+    let (vigia, avisos) = if gerenciada {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let d = deps.clone();
+        let carregar = move || d.store.load().ok();
+        let task = tokio::spawn(crate::gerencia::host::vigiar(carregar, peer.clone(), autenticado, grant.level, grant.via_invite, tx, conn.clone()));
+        (Some(task), Some(rx))
+    } else {
+        (None, None)
+    };
     let params = SessionParams {
         perms: grant.perms,
         monitors: (deps.monitors)(),
@@ -142,8 +160,13 @@ async fn handle(conn: Arc<dyn Connection>, deps: Arc<HostDeps<impl Storage + Sen
         id: session_id,
         user: deps.user.clone(),
         hub: deps.hub.clone(),
+        avisos,
     };
-    session::serve(conn, params, initial, ControlStreams { write, read }, admin).await
+    let fim = session::serve(conn, params, initial, ControlStreams { write, read }, admin).await;
+    if let Some(v) = vigia {
+        v.abort();
+    }
+    fim
 }
 
 /// Administração remota pra sessão de master (§11.5); os outros níveis não têm.
@@ -182,6 +205,7 @@ mod tests {
             user: None,
             hub: Arc::default(),
             invites: true,
+            dominio: Arc::new(|| None),
         };
         assert_eq!(deps.hello().caps.encoders.len(), 1);
         assert_eq!(deps.hello().proto, crate::proto::PROTOCOL_VERSION);

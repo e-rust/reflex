@@ -75,6 +75,7 @@ async fn session_frames(codec: CodecChoice) -> (usize, Option<reflex::media::dec
         user: None,
         hub: Arc::default(),
         invites: true,
+        dominio: Arc::new(|| None),
     });
     tokio::spawn(server::serve(listener, deps));
 
@@ -165,6 +166,7 @@ async fn two_viewers_share_one_capture() {
         user: None,
         hub: Arc::default(),
         invites: true,
+        dominio: Arc::new(|| None),
     });
     tokio::spawn(server::serve(listener, deps));
     let host = host_id.access_id().to_string();

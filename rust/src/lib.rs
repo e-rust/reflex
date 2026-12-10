@@ -19,8 +19,12 @@ mod addr;
 mod configclient;
 mod confirmacao;
 mod escolha;
+// O gerenciador opcional da rede (docs/gerenciamento.md).
+mod gerencia;
 mod identity;
+mod login_dominio;
 mod maquina;
+mod politicas;
 mod senha;
 mod sessao;
 mod video;

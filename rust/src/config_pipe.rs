@@ -108,7 +108,9 @@ mod windows_pipe {
                 Ok(r) => r,
                 Err(_) => break,
             };
-            let resp = respond(req, &actor);
+            // O gerenciamento fala com a rede e deriva senhas: fora da thread do pipe.
+            let quem = actor.clone();
+            let Ok(resp) = tokio::task::spawn_blocking(move || respond(req, &quem)).await else { break };
             let Ok(out) = frame::encode_body(&resp) else { break };
             if pipe::write_frame(&mut server, &out).await.is_err() {
                 break;
@@ -131,5 +133,6 @@ fn respond(req: ConfigRequest, actor: &Actor) -> ConfigResponse {
             };
             ConfigResponse::Admin(admin::handle(&store, actor, &NoSessions, a, now))
         }
+        ConfigRequest::Gerencia(p) => ConfigResponse::Gerencia(crate::gerencia::maquina::pedido_local(p, actor)),
     }
 }

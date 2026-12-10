@@ -149,6 +149,8 @@ pub fn run_service() -> i32 {
 /// Pipe de configuração numa thread e o supervisor na atual, até `stop`.
 fn run_supervisor(stop: std::sync::Arc<std::sync::atomic::AtomicBool>) {
     std::thread::spawn(crate::config_pipe::serve);
+    // O gerenciamento: o elo com o gerenciador e, se houver, o gerenciador daqui.
+    std::thread::spawn(crate::gerencia::maquina::rodar);
     log::info!("supervisor iniciado");
     supervise(stop);
     log::info!("supervisor encerrado");

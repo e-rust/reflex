@@ -1,0 +1,317 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmRegra",
+    "caption": "Reflex — regra",
+    "position": "screen_center",
+    "border_style": "single",
+    "on_show": "frmRegra_show",
+    "width": 520,
+    "height": 640,
+    "padding": [24, 20],
+    "children": [
+      {
+        "class": "Label",
+        "name": "lblTituloRegra",
+        "text": "Regra de acesso",
+        "height": 25,
+        "align": "top",
+        "auto_size": true,
+        "font_size": 18,
+        "font_weight": "semibold"
+      },
+      {
+        "class": "Layout",
+        "name": "lyQuem",
+        "height": 32,
+        "align": "top",
+        "margins": [0, 14, 0, 0],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblQuem",
+            "text": "Quem",
+            "width": 110,
+            "align": "left"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cmbQuem",
+            "align": "client"
+          }
+        ]
+      },
+      {
+        "class": "Edit",
+        "name": "edtGrupoRegra",
+        "placeholder": "Grupo do domínio (ex.: EMPRESA\\Suporte)",
+        "align": "top",
+        "margins": [110, 6, 0, 0]
+      },
+      {
+        "class": "Layout",
+        "name": "lyOnde",
+        "height": 32,
+        "align": "top",
+        "margins": [0, 12, 0, 0],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblOnde",
+            "text": "Onde",
+            "width": 110,
+            "align": "left"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cmbOnde",
+            "align": "client"
+          }
+        ]
+      },
+      {
+        "class": "Edit",
+        "name": "edtEtiquetaRegra",
+        "placeholder": "Etiqueta, se escolhida acima (ex.: Financeiro)",
+        "align": "top",
+        "margins": [110, 6, 0, 0]
+      },
+      {
+        "class": "Layout",
+        "name": "lyNivelRegra",
+        "height": 32,
+        "align": "top",
+        "margins": [0, 12, 0, 0],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblNivelRegra",
+            "text": "Nível",
+            "width": 110,
+            "align": "left"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cmbNivelRegra",
+            "align": "client"
+          }
+        ]
+      },
+      {
+        "class": "CheckBox",
+        "name": "chkConfirmarRegra",
+        "text": "Pedir Permitir na máquina (menos ao Master)",
+        "align": "top",
+        "margins": [110, 8, 0, 0]
+      },
+      {
+        "class": "Label",
+        "name": "lblQuando",
+        "text": "Quando",
+        "align": "top",
+        "margins": [0, 16, 0, 0],
+        "auto_size": true,
+        "font_weight": "semibold"
+      },
+      {
+        "class": "Layout",
+        "name": "lyDias",
+        "height": 30,
+        "align": "top",
+        "margins": [0, 8, 0, 0],
+        "children": [
+          {
+            "class": "CheckBox",
+            "name": "chkSeg",
+            "text": "seg",
+            "width": 64,
+            "align": "left"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkTer",
+            "text": "ter",
+            "width": 64,
+            "align": "left"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkQua",
+            "text": "qua",
+            "width": 64,
+            "align": "left"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkQui",
+            "text": "qui",
+            "width": 64,
+            "align": "left"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkSex",
+            "text": "sex",
+            "width": 64,
+            "align": "left"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkSab",
+            "text": "sáb",
+            "width": 64,
+            "align": "left"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkDom",
+            "text": "dom",
+            "width": 64,
+            "align": "left"
+          }
+        ]
+      },
+      {
+        "class": "Layout",
+        "name": "lyHoras",
+        "height": 32,
+        "align": "top",
+        "margins": [0, 10, 0, 0],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblDas",
+            "text": "Das",
+            "width": 40,
+            "align": "left"
+          },
+          {
+            "class": "Edit",
+            "name": "edtInicioRegra",
+            "placeholder": "08:00",
+            "width": 90,
+            "align": "left"
+          },
+          {
+            "class": "Label",
+            "name": "lblAs",
+            "text": "às",
+            "width": 34,
+            "align": "left",
+            "margins": [12, 0, 0, 0]
+          },
+          {
+            "class": "Edit",
+            "name": "edtFimRegra",
+            "placeholder": "18:00",
+            "width": 90,
+            "align": "left"
+          },
+          {
+            "class": "Label",
+            "name": "lblHorasDica",
+            "text": "(24:00 = fim do dia)",
+            "wrap": true,
+            "align": "client",
+            "margins": [12, 0, 0, 0],
+            "text_color": "text_muted"
+          }
+        ]
+      },
+      {
+        "class": "Layout",
+        "name": "lyDatas",
+        "height": 32,
+        "align": "top",
+        "margins": [0, 10, 0, 0],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblDe",
+            "text": "De",
+            "width": 40,
+            "align": "left"
+          },
+          {
+            "class": "Edit",
+            "name": "edtDeRegra",
+            "placeholder": "dd/mm/aaaa",
+            "width": 130,
+            "align": "left"
+          },
+          {
+            "class": "Label",
+            "name": "lblAte",
+            "text": "até",
+            "width": 34,
+            "align": "left",
+            "margins": [12, 0, 0, 0]
+          },
+          {
+            "class": "Edit",
+            "name": "edtAteRegra",
+            "placeholder": "dd/mm/aaaa",
+            "width": 130,
+            "align": "left"
+          },
+          {
+            "class": "Label",
+            "name": "lblDatasDica",
+            "text": "(opcional)",
+            "align": "client",
+            "margins": [12, 0, 0, 0],
+            "text_color": "text_muted"
+          }
+        ]
+      },
+      {
+        "class": "Label",
+        "name": "lblHorarioDica",
+        "text": "O horário é o do relógio de cada máquina; 22:00 às 06:00 passa da meia-noite. Fora dele a pessoa não entra, e quem está conectado recebe um aviso 5 minutos antes e é desconectado no fim.",
+        "wrap": true,
+        "height": 74,
+        "align": "top",
+        "margins": [0, 12, 0, 0],
+        "auto_size": true,
+        "text_color": "text_muted"
+      },
+      {
+        "class": "Layout",
+        "name": "lyBotoesRegra",
+        "height": 36,
+        "align": "bottom",
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnSalvarRegra",
+            "text": "Salvar",
+            "default_button": true,
+            "width": 130,
+            "align": "right",
+            "margins": [8, 0, 0, 0],
+            "on_click": "btnSalvarRegra_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCancelarRegra",
+            "text": "Cancelar",
+            "width": 130,
+            "align": "right",
+            "on_click": "btnCancelarRegra_click"
+          }
+        ]
+      },
+      {
+        "class": "Label",
+        "name": "lblErroRegra",
+        "wrap": true,
+        "height": 0,
+        "align": "bottom",
+        "margins": [0, 0, 0, 8],
+        "auto_size": true,
+        "text_color": "danger"
+      }
+    ]
+  }
+}

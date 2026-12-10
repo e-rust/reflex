@@ -21,4 +21,9 @@ pub enum ViewerError {
     Denied(String),
     #[error("o certificado do host não confere (impressão digital mudou)")]
     UntrustedHost,
+    /// A máquina aceita a conta do domínio, mas este computador não tem o
+    /// login dela (fora do domínio, ou sem o ticket do Kerberos): a tela pede
+    /// usuário e senha e conecta de novo com `Credential::Domain`.
+    #[error("entre com a conta do domínio: {0}")]
+    DomainLogin(String),
 }

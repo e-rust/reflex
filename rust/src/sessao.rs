@@ -24,7 +24,7 @@ use crate::identity::viewer_cert;
 use crate::video::geometria::RemoteCursor;
 
 /// `%LOCALAPPDATA%\Reflex\hosts.json`: hosts salvos, o último endereço e as opções.
-fn hosts_file() -> std::path::PathBuf {
+pub(crate) fn hosts_file() -> std::path::PathBuf {
     crate::platform::paths::user_dir().join("hosts.json")
 }
 
@@ -201,6 +201,20 @@ fn falhou(report: &Report, poster: &Poster, address: &str, error: &str) {
     mostrar_erro(poster, format!("Não foi possível conectar a {address}.\n\n{error}"));
 }
 
+/// A máquina aceita a conta do domínio, mas não deu para entrar com o login
+/// deste computador (ou a senha digitada não serviu): a janela pede usuário e
+/// senha, e conecta de novo com eles.
+fn pedir_conta(address: &str, motivo: &str, usuario: &str, opts: ViewOptions, report: Report, poster: Poster, janela: Janela) {
+    report(&format!("{address} pede a conta do domínio"));
+    let (endereco, poster_conexao) = (address.to_string(), poster.clone());
+    crate::login_dominio::definir(Some(crate::login_dominio::Pedido::new(address, motivo, usuario, move |cred| {
+        report(&format!("Conectando a {endereco} com a conta do domínio…"));
+        let (endereco, report, poster) = (endereco.clone(), report.clone(), poster_conexao.clone());
+        std::thread::spawn(move || rodar(&endereco, Credential::Domain(cred), opts, report, poster, janela));
+    })));
+    poster.post(crate::generated::dominio::abrir);
+}
+
 /// Como entrar, pelo que foi digitado no campo do código: vazio, pela chave
 /// deste viewer (cadastrado lá); senão, pelo código de convite (o SPAKE2
 /// ignora hífens e maiúsculas). Pura.
@@ -241,9 +255,23 @@ pub fn rodar(address: &str, credencial: Credential, opts: ViewOptions, report: R
     let check: crate::net::ServerCheck = Arc::new(|_| true);
     let decoders = crate::media::caps::decoders();
     let awaiting = || report(&format!("{address}: aguardando alguém na máquina permitir o acesso…"));
+    // Ao cair, volta com a mesma conta do domínio digitada; o resto, pela
+    // chave (o convite vale uma vez).
+    let reconectar = match &credencial {
+        Credential::Domain(c) => Credential::Domain(c.clone()),
+        _ => Credential::Key,
+    };
+    let usuario_digitado = match &credencial {
+        Credential::Domain(c) => c.usuario.clone(),
+        _ => String::new(),
+    };
     let connected = rt.block_on(client::connect_and_auth(socket, &cert, check, TransportMode::Auto, env!("CARGO_PKG_VERSION"), decoders, credencial, awaiting));
     let connected = match connected {
         Ok(c) => c,
+        Err(crate::viewer::ViewerError::DomainLogin(motivo)) => {
+            pedir_conta(address, &motivo, &usuario_digitado, opts, report, poster, janela);
+            return false;
+        }
         Err(e) => {
             falhou(&report, &poster, address, &e.to_string());
             return false;
@@ -359,6 +387,14 @@ pub fn rodar(address: &str, credencial: Credential, opts: ViewOptions, report: R
                 }
                 ViewerEvent::UnlockResult(Ok(())) => poster_loop.post(crate::generated::senha::fechar),
                 ViewerEvent::UnlockResult(Err(motivo)) => poster_loop.post(move |ui| crate::generated::senha::recusada(ui, &motivo)),
+                // O host avisa (o horário liberado pelo gerenciador vai acabar).
+                ViewerEvent::Aviso(texto) => {
+                    report_loop(&format!("{addr_loop}: {texto}"));
+                    let texto = format!("{addr_loop}\n\n{texto}");
+                    poster_loop.post(move |ui| {
+                        message_dlg(ui, &texto, DlgKind::Information, &[ModalResult::Ok], |_, _| {});
+                    });
+                }
                 ViewerEvent::Disconnected(e) => {
                     log::info!("desconectado de {addr_loop}: {e}");
                     if !saida.aberta() {
@@ -368,7 +404,7 @@ pub fn rodar(address: &str, credencial: Credential, opts: ViewOptions, report: R
                     // estar trocando de sessão — sair da conta, reiniciar o serviço).
                     report_loop(&format!("A conexão com {addr_loop} caiu; reconectando…"));
                     saida.titular(format!("{titulo} (reconectando…)"));
-                    match reconnect(&addr_loop, &saida).await {
+                    match reconnect(&addr_loop, &reconectar, &saida).await {
                         Ok(connected) => {
                             log::info!("reconectado a {addr_loop}");
                             report_loop(&format!("Conectado a {addr_loop} ({:?}).", connected.level));
@@ -404,7 +440,7 @@ pub fn rodar(address: &str, credencial: Credential, opts: ViewOptions, report: R
 const RECONNECT_FOR: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// Tenta conectar de novo a cada segundo, enquanto a janela estiver aberta.
-async fn reconnect(address: &str, saida: &Saida) -> Result<client::Connected, String> {
+async fn reconnect(address: &str, credencial: &Credential, saida: &Saida) -> Result<client::Connected, String> {
     let cert = viewer_cert()?;
     let deadline = tokio::time::Instant::now() + RECONNECT_FOR;
     let mut last = String::from("tempo esgotado");
@@ -419,7 +455,7 @@ async fn reconnect(address: &str, saida: &Saida) -> Result<client::Connected, St
             }
         };
         let check: crate::net::ServerCheck = Arc::new(|_| true);
-        match client::connect_and_auth(socket, &cert, check, TransportMode::Auto, env!("CARGO_PKG_VERSION"), crate::media::caps::decoders(), Credential::Key, || {}).await {
+        match client::connect_and_auth(socket, &cert, check, TransportMode::Auto, env!("CARGO_PKG_VERSION"), crate::media::caps::decoders(), credencial.clone(), || {}).await {
             Ok(c) => return Ok(c),
             Err(e) => last = e.to_string(),
         }

@@ -1,0 +1,102 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmMaquinaGer",
+    "caption": "Reflex — máquina gerenciada",
+    "position": "screen_center",
+    "border_style": "single",
+    "on_show": "frmMaquinaGer_show",
+    "width": 480,
+    "height": 380,
+    "padding": [24, 20],
+    "children": [
+      {
+        "class": "Label",
+        "name": "lblTituloMaquinaGer",
+        "text": "Máquina",
+        "wrap": true,
+        "height": 25,
+        "align": "top",
+        "auto_size": true,
+        "font_size": 18,
+        "font_weight": "semibold"
+      },
+      {
+        "class": "Label",
+        "name": "lblEtiquetasGer",
+        "text": "Etiquetas, separadas por vírgula (as regras podem valer por etiqueta)",
+        "wrap": true,
+        "height": 38,
+        "align": "top",
+        "margins": [0, 12, 0, 0],
+        "auto_size": true
+      },
+      {
+        "class": "Edit",
+        "name": "edtEtiquetasGer",
+        "placeholder": "ex.: Financeiro, Loja",
+        "height": 34,
+        "align": "top",
+        "margins": [0, 6, 0, 0]
+      },
+      {
+        "class": "CheckBox",
+        "name": "chkClipboardGer",
+        "text": "Clipboard entre as máquinas",
+        "align": "top",
+        "margins": [0, 14, 0, 0]
+      },
+      {
+        "class": "CheckBox",
+        "name": "chkArquivosGer",
+        "text": "Copiar arquivos",
+        "align": "top",
+        "margins": [0, 8, 0, 0]
+      },
+      {
+        "class": "CheckBox",
+        "name": "chkConviteGer",
+        "text": "Aceitar código de convite (quem está na máquina pode compartilhar)",
+        "align": "top",
+        "margins": [0, 8, 0, 0]
+      },
+      {
+        "class": "Layout",
+        "name": "lyBotoesMaquinaGer",
+        "height": 36,
+        "align": "bottom",
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnSalvarMaquinaGer",
+            "text": "Salvar",
+            "default_button": true,
+            "width": 130,
+            "align": "right",
+            "margins": [8, 0, 0, 0],
+            "on_click": "btnSalvarMaquinaGer_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCancelarMaquinaGer",
+            "text": "Cancelar",
+            "width": 130,
+            "align": "right",
+            "on_click": "btnCancelarMaquinaGer_click"
+          }
+        ]
+      },
+      {
+        "class": "Label",
+        "name": "lblErroMaquinaGer",
+        "wrap": true,
+        "height": 0,
+        "align": "bottom",
+        "margins": [0, 0, 0, 8],
+        "auto_size": true,
+        "text_color": "danger"
+      }
+    ]
+  }
+}

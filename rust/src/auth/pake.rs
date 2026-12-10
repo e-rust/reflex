@@ -55,6 +55,13 @@ impl Pake {
         (Self { state, role }, msg)
     }
 
+    /// Com um segredo já derivado (a senha do gerenciador passada pelo
+    /// Argon2id): os dois lados chegam à mesma chave só com o mesmo segredo.
+    pub fn start_secret(secret: &[u8], role: Role) -> (Self, Vec<u8>) {
+        let (state, msg) = Spake2::<Ed25519Group>::start_symmetric(&Password::new(secret), &Identity::new(b"reflex-gerenciador"));
+        (Self { state, role }, msg)
+    }
+
     /// 2º passo: com a mensagem do outro lado e o channel binding.
     pub fn finish(self, peer_msg: &[u8], channel_binding: &[u8]) -> Result<Confirmed, PakeError> {
         let key = self.state.finish(peer_msg).map_err(|_| PakeError::BadMessage)?;

@@ -12,6 +12,8 @@ use crate::proto::msg::{Chroma, Refine, RemoteSize};
 use crate::viewer::hosts::{ClipboardMode, CursorMode, ViewScale};
 
 use crate::escolha;
+use crate::gerencia::proto::{Contato, EstadoGerente, PedidoGerente, Quem};
+use crate::gerencia::tela::{self, Modo};
 use crate::generated::{ComboBox, FrmPrincipal, FrmPrincipalComponents};
 use crate::maquina;
 use crate::sessao::{self, Report, ViewOptions};
@@ -22,6 +24,106 @@ pub struct Data {
     /// Os endereços desta máquina, um por linha: o que o "Copiar" da aba
     /// "Esta máquina" põe no clipboard.
     enderecos: String,
+    /// Esta máquina é gerenciada / roda um gerenciador (a seção Gerenciamento).
+    gerenciada: bool,
+    gerenciador_aqui: bool,
+    /// Os contatos da última leitura (a ordem da lista).
+    contatos: Vec<Contato>,
+    /// O gerenciador, na última leitura do console (a ordem das listas).
+    console: Option<EstadoGerente>,
+}
+
+/// O item `i` (o `item_index` de uma lista) de `itens`.
+fn escolhido<T: Clone>(itens: &[T], i: i64) -> Option<T> {
+    usize::try_from(i).ok().and_then(|i| itens.get(i).cloned())
+}
+
+/// Lê de novo a seção Gerenciamento da aba "Esta máquina" (fora da tela).
+pub fn recarregar_gerencia(ui: &mut Ui) {
+    let Some(c) = FrmPrincipal::components(ui) else { return };
+    let form = c.form.id;
+    c.btnGerenciar.set_enabled(ui, false);
+    c.btnGerenciadorAqui.set_enabled(ui, false);
+    ui.background(form, tela::ler_secao, move |ui, estado| {
+        let s = tela::secao(&estado, crate::auth::gerencia::Agora::local().unix);
+        if let Some(c) = FrmPrincipal::components_of(ui, form) {
+            c.lblGerencia.set_text(ui, s.texto.as_str());
+            c.btnGerenciar.set_text(ui, s.botao);
+            c.btnGerenciar.set_enabled(ui, s.pode);
+            c.lblGerenciadorAqui.set_text(ui, s.aqui_texto.as_str());
+            c.btnGerenciadorAqui.set_text(ui, s.aqui_botao);
+            c.btnGerenciadorAqui.set_enabled(ui, s.pode);
+            if s.gerenciada {
+                let servico = c.lblServico.text(ui);
+                c.lblServico.set_text(ui, servico.replace(maquina::SEM_MASTER, ""));
+            }
+        }
+        if let Some(f) = FrmPrincipal::get_mut(ui) {
+            f.data.gerenciada = s.gerenciada;
+            f.data.gerenciador_aqui = s.tem_aqui;
+        }
+    });
+}
+
+/// Lê de novo o console do gerente (a aba Gerenciamento), fora da tela.
+pub fn recarregar_console(ui: &mut Ui) {
+    let Some(c) = FrmPrincipal::components(ui) else { return };
+    let form = c.form.id;
+    c.btnGerAtualizar.set_enabled(ui, false);
+    c.lblGerStatus.set_text(ui, "Lendo o gerenciador…");
+    ui.background(form, || tela::ler_console(0), move |ui, lido| {
+        let Some(c) = FrmPrincipal::components_of(ui, form) else { return };
+        c.btnGerAtualizar.set_enabled(ui, true);
+        let estado = match lido {
+            Ok((estado, log)) => {
+                let agora = crate::auth::gerencia::Agora::local().unix;
+                c.lblGerStatus.set_text(
+                    ui,
+                    format!(
+                        "{}: {} máquina(s), {} conectada(s) agora, {} pessoa(s), {} regra(s).",
+                        estado.nome,
+                        estado.maquinas.len(),
+                        estado.online.len(),
+                        estado.pessoas.len(),
+                        estado.regras.len()
+                    ),
+                );
+                c.lvMaquinas.set_items(ui, &tela::itens_maquinas(&estado, agora));
+                c.lvPessoas.set_items(ui, &tela::itens_pessoas(&estado));
+                c.lvRegras.set_items(ui, &tela::itens_regras(&estado));
+                c.lvGerentes.set_items(ui, &tela::itens_gerentes(&estado));
+                c.mmoRegistro.set_text(ui, tela::texto_log(&log, tela::data_hora));
+                Some(estado)
+            }
+            Err(e) => {
+                c.lblGerStatus.set_text(ui, format!("Não foi possível ler o gerenciador: {}", crate::senha::frase(&e)));
+                None
+            }
+        };
+        if let Some(f) = FrmPrincipal::get_mut(ui) {
+            f.data.console = estado;
+        }
+    });
+}
+
+/// Manda um pedido ao gerenciador (fora da tela) e relê o console; a recusa
+/// aparece num diálogo.
+fn pedir_e_recarregar(ui: &mut Ui, form: ComponentId, pedido: PedidoGerente) {
+    ui.background(form, move || tela::pedir_um(pedido), move |ui, feito| {
+        if let Err(e) = feito {
+            message_dlg(ui, &format!("O gerenciador recusou.\n\n{}", crate::senha::frase(&e)), DlgKind::Error, &[ModalResult::Ok], |_, _| {});
+        }
+        recarregar_console(ui);
+    });
+}
+
+/// Pergunta antes de `pedido` (Sim / Não).
+fn confirmar_e_pedir(ui: &mut Ui, form: ComponentId, pergunta: String, pedido: PedidoGerente) {
+    message_dlg(ui, &pergunta, DlgKind::Confirmation, &[ModalResult::Yes, ModalResult::No], move |ui, r| {
+        if r == ModalResult::Yes {
+            pedir_e_recarregar(ui, form, pedido);
+        }
+    });
 }
 
 /// `reflex --connect <endereço>`: a janela abre já conectando, e fechar o
@@ -85,6 +187,7 @@ impl FrmPrincipal {
         preencher(ui, self.cmbCor, &Chroma::ALL, Chroma::label, o.chroma);
         preencher(ui, self.cmbCursor, &CursorMode::ALL, CursorMode::label, o.cursor);
         preencher(ui, self.cmbClipboard, &ClipboardMode::ALL, ClipboardMode::label, o.clipboard);
+        self.edtGerenciador.set_text(ui, crate::gerencia::confianca::carregar().endereco);
         recarregar_maquina(ui, self.form.id);
         if DIRETO.get().is_some() {
             self.btnConectar_click(ui, self.btnConectar.id, &EventArgs::None);
@@ -196,6 +299,160 @@ impl FrmPrincipal {
         let _ = self.popRecentes.close(ui);
         self.edtEndereco.set_focus(ui);
     }
+
+    /// Entra num gerenciador ou sai dele (as duas com a senha do gerenciador).
+    pub fn btnGerenciar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        crate::generated::gerenciar::abrir(ui, if self.data.gerenciada { Modo::Sair } else { Modo::Entrar });
+    }
+
+    /// Cria o gerenciador nesta máquina, ou o desliga.
+    pub fn btnGerenciadorAqui_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        crate::generated::gerenciar::abrir(ui, if self.data.gerenciador_aqui { Modo::Apagar } else { Modo::Criar });
+    }
+
+    /// As máquinas liberadas para este viewer, segundo o gerenciador.
+    pub fn btnContatosAtualizar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let endereco = self.edtGerenciador.text(ui);
+        self.btnContatosAtualizar.set_enabled(ui, false);
+        self.btnContatoConectar.set_enabled(ui, false);
+        self.lblContatos.set_text(ui, "Buscando…");
+        let form = self.form.id;
+        ui.background(form, move || tela::ler_contatos(&endereco), move |ui, lido| {
+            let Some(c) = FrmPrincipal::components_of(ui, form) else { return };
+            c.btnContatosAtualizar.set_enabled(ui, true);
+            let contatos = match lido {
+                Ok(contatos) => {
+                    let texto = match contatos.len() {
+                        0 => "Nenhuma máquina liberada para você. Peça ao gerente que cadastre o seu ID (aba Conectar) numa regra.".to_string(),
+                        n => format!("{n} máquina(s). Dois cliques (ou Conectar) para entrar."),
+                    };
+                    c.lblContatos.set_text(ui, texto);
+                    c.lvContatos.set_items(ui, &tela::itens_contatos(&contatos));
+                    contatos
+                }
+                Err(e) => {
+                    c.lblContatos.set_text(ui, format!("Não foi possível falar com o gerenciador: {}", crate::senha::frase(&e)));
+                    c.lvContatos.set_items(ui, &[]);
+                    Vec::new()
+                }
+            };
+            if let Some(f) = FrmPrincipal::get_mut(ui) {
+                f.data.contatos = contatos;
+            }
+        });
+    }
+
+    pub fn btnContatoConectar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.conectar_contato(ui);
+    }
+
+    pub fn lvContatos_change(&mut self, ui: &mut Ui, _sender: crate::generated::ListView, value: i64) {
+        self.btnContatoConectar.set_enabled(ui, escolhido(&self.data.contatos, value).is_some());
+    }
+
+    pub fn lvContatos_dbl_click(&mut self, ui: &mut Ui, _sender: crate::generated::ListView, _value: aylis::prelude::PointerEvent) {
+        self.conectar_contato(ui);
+    }
+
+    /// Conecta ao contato escolhido pela aba Conectar (com as opções de lá). O
+    /// ID que o gerenciador informou fica salvo para conferir a máquina.
+    fn conectar_contato(&mut self, ui: &mut Ui) {
+        let Some(contato) = escolhido(&self.data.contatos, self.lvContatos.item_index(ui)) else { return };
+        let endereco = tela::endereco_do_contato(&contato);
+        if let Some(normal) = crate::addr::normalize_address(&endereco) {
+            crate::gerencia::confianca::semear_host(&normal.to_string(), &contato.nome, &contato.impressao);
+        }
+        self.edtEndereco.set_text(ui, endereco);
+        self.tabPrincipal.set_tab_index(ui, 0);
+        self.btnConectar_click(ui, self.btnConectar.id, &EventArgs::None);
+    }
+
+    pub fn btnGerAtualizar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        recarregar_console(ui);
+    }
+
+    fn maquina_escolhida(&self, ui: &Ui) -> Option<crate::gerencia::proto::Maquina> {
+        escolhido(&self.data.console.as_ref()?.maquinas, self.lvMaquinas.item_index(ui))
+    }
+
+    fn pessoa_escolhida(&self, ui: &Ui) -> Option<crate::gerencia::proto::Pessoa> {
+        escolhido(&self.data.console.as_ref()?.pessoas, self.lvPessoas.item_index(ui))
+    }
+
+    fn regra_escolhida(&self, ui: &Ui) -> Option<crate::gerencia::proto::Regra> {
+        escolhido(&self.data.console.as_ref()?.regras, self.lvRegras.item_index(ui))
+    }
+
+    pub fn btnMaquinaEditar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if let Some(m) = self.maquina_escolhida(ui) {
+            crate::generated::maquina_ger::abrir(ui, m);
+        }
+    }
+
+    pub fn btnMaquinaRemover_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(m) = self.maquina_escolhida(ui) else { return };
+        let pergunta = format!("Tirar {} do gerenciamento?\n\nA máquina volta ao modo de sempre, sem nenhum usuário cadastrado (se estiver desligada, ao se conectar de novo).", m.nome);
+        confirmar_e_pedir(ui, self.form.id, pergunta, PedidoGerente::RemoverMaquina(m.id));
+    }
+
+    pub fn btnPessoaNova_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if self.data.console.is_some() {
+            crate::generated::pessoa::abrir(ui, None);
+        }
+    }
+
+    pub fn btnPessoaEditar_click(&mut self, ui: &mut Ui, _sender: ComponentId, _args: &EventArgs) {
+        if let Some(p) = self.pessoa_escolhida(ui) {
+            crate::generated::pessoa::abrir(ui, Some(p));
+        }
+    }
+
+    pub fn btnPessoaRemover_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(p) = self.pessoa_escolhida(ui) else { return };
+        let regras = self.data.console.as_ref().map_or(0, |e| e.regras.iter().filter(|r| r.quem == Quem::Pessoa(p.id)).count());
+        let pergunta = format!("Remover {}? As {regras} regra(s) dela também saem, e ela perde o acesso às máquinas.", p.nome);
+        confirmar_e_pedir(ui, self.form.id, pergunta, PedidoGerente::RemoverPessoa(p.id));
+    }
+
+    pub fn btnRegraNova_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if let Some(e) = self.data.console.clone() {
+            crate::generated::regra::abrir(ui, e, None);
+        }
+    }
+
+    pub fn btnRegraEditar_click(&mut self, ui: &mut Ui, _sender: ComponentId, _args: &EventArgs) {
+        if let (Some(e), Some(r)) = (self.data.console.clone(), self.regra_escolhida(ui)) {
+            crate::generated::regra::abrir(ui, e, Some(r));
+        }
+    }
+
+    pub fn btnRegraRemover_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(r) = self.regra_escolhida(ui) else { return };
+        let Some(e) = &self.data.console else { return };
+        let pergunta = format!("Remover a regra \"{}\"?", crate::gerencia::base::descrever_regra(e, &r));
+        confirmar_e_pedir(ui, self.form.id, pergunta, PedidoGerente::RemoverRegra(r.id));
+    }
+
+    pub fn btnGerenteAdicionar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let texto = self.edtGerenteNovo.text(ui);
+        let Some(id) = crate::auth::identity::AccessId::parse(texto.trim()) else {
+            message_dlg(ui, "Informe o ID do viewer do novo gerente (o \"Meu ID\" da aba Conectar dele).", DlgKind::Warning, &[ModalResult::Ok], |_, _| {});
+            return;
+        };
+        self.edtGerenteNovo.set_text(ui, "");
+        pedir_e_recarregar(ui, self.form.id, PedidoGerente::AdicionarGerente(id));
+    }
+
+    pub fn btnTrocarSenha_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        crate::generated::gerenciar::abrir(ui, Modo::TrocarSenha);
+    }
+
+    pub fn btnGerenteRemover_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(e) = &self.data.console else { return };
+        let Some(id) = escolhido(&e.gerentes, self.lvGerentes.item_index(ui)) else { return };
+        let pergunta = format!("Tirar {id} dos gerentes? (O último gerente não sai.)");
+        confirmar_e_pedir(ui, self.form.id, pergunta, PedidoGerente::RemoverGerente(id));
+    }
 }
 
 /// Relê o serviço (fora da tela: o pipe pode demorar) e mostra na aba "Esta máquina"
@@ -204,8 +461,13 @@ fn recarregar_maquina(ui: &mut Ui, form: ComponentId) {
     if let Some(c) = FrmPrincipal::components_of(ui, form) {
         c.btnAtualizar.set_enabled(ui, false);
     }
+    recarregar_gerencia(ui);
     ui.background(form, maquina::ler, move |ui, leitura| {
-        let r = maquina::resumo(&leitura);
+        let mut r = maquina::resumo(&leitura);
+        // Numa máquina gerenciada, quem administra é o gerenciador.
+        if FrmPrincipal::get_mut(ui).is_some_and(|f| f.data.gerenciada) {
+            r.servico = r.servico.replace(maquina::SEM_MASTER, "");
+        }
         if let Some(c) = FrmPrincipal::components_of(ui, form) {
             mostrar_maquina(ui, &c, &r);
         }

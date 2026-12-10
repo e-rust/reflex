@@ -10,11 +10,14 @@ use crate::proto::perms::{Level, Perms};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 
+use crate::auth::gerencia::{self, Gerencia, Gerenciador, Politica};
 use crate::auth::identity::AccessId;
 use crate::auth::invite::InviteState;
 
 /// Quantas linhas de log ficam guardadas.
 pub const LOG_LIMIT: usize = 2000;
+
+const GERENCIADA: &str = "esta máquina é gerenciada: só o gerenciador altera a configuração";
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum StoreError {
@@ -32,6 +35,12 @@ pub enum StoreError {
     Corrupt(String),
     #[error("E/S: {0}")]
     Io(String),
+    #[error("a senha do gerenciador não confere")]
+    WrongPassword,
+    #[error("muitas tentativas com a senha errada: tente de novo em {0} s")]
+    TooManyAttempts(u64),
+    #[error("política mais velha que a que está em vigor")]
+    StalePolicy,
 }
 
 /// Quem está pedindo a alteração.
@@ -43,6 +52,8 @@ pub enum Actor {
     LocalAdmin,
     /// Master conectado pela API remota.
     RemoteMaster(AccessId),
+    /// O gerenciador de uma máquina gerenciada (docs/gerenciamento.md).
+    Gerenciador,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,9 +103,187 @@ pub struct StoreData {
     pub config: HostConfig,
     pub invite: InviteState,
     pub log: Vec<LogEntry>,
+    /// O gerenciador, se a máquina for gerenciada.
+    #[serde(default)]
+    pub gerencia: Option<Gerencia>,
+    /// A máquina saiu do gerenciamento por aqui e o gerenciador ainda não
+    /// sabe: o elo avisa na próxima vez que falar com ele.
+    #[serde(default)]
+    pub aviso_de_saida: Option<Gerenciador>,
+    /// Só na vista de [`StoreData::vigente`]: quem tem entrada mas não pode
+    /// entrar agora, com o motivo (não é gravado).
+    #[serde(skip)]
+    pub bloqueios: Vec<(AccessId, String)>,
 }
 
 impl StoreData {
+    pub fn gerenciada(&self) -> bool {
+        self.gerencia.is_some()
+    }
+
+    /// O que vale agora, para o handshake: numa máquina gerenciada, os
+    /// usuários são as entradas da política que valem neste horário (o maior
+    /// nível de cada viewer) e quem está fora do horário fica em `bloqueios`;
+    /// numa que não é, o próprio store. Pura (dado `agora`).
+    pub fn vigente(&self, agora: &gerencia::Agora) -> StoreData {
+        let mut vista = self.clone();
+        let Some(g) = &self.gerencia else { return vista };
+        vista.users.clear();
+        let mut viewers: Vec<&AccessId> = g.entradas.iter().map(|e| &e.viewer).collect();
+        viewers.sort();
+        viewers.dedup();
+        for v in viewers {
+            match gerencia::melhor_entrada(&g.entradas, v, agora) {
+                Ok(Some((e, _))) => {
+                    let mut u = User::new(e.viewer.clone(), &e.nome, e.nivel);
+                    u.confirm = e.confirmar;
+                    vista.users.push(u);
+                }
+                Ok(None) => {}
+                Err(motivo) => vista.bloqueios.push((v.clone(), motivo)),
+            }
+        }
+        vista
+    }
+
+    /// Por que `peer` não entra agora (só na vista de [`StoreData::vigente`]).
+    pub fn bloqueio(&self, peer: &AccessId) -> Option<&str> {
+        self.bloqueios.iter().find(|(id, _)| id == peer).map(|(_, m)| m.as_str())
+    }
+
+    /// Os grupos do domínio que valem agora numa máquina gerenciada (no lugar
+    /// da GPO); `None` se ela não é gerenciada. Pura (dado `agora`).
+    pub fn dominio_gerenciado(&self, agora: &gerencia::Agora) -> Option<crate::auth::dominio::Politica> {
+        let g = self.gerencia.as_ref()?;
+        let mut pol = crate::auth::dominio::Politica::default();
+        for e in g.grupos.iter().filter(|e| e.quando.vale(agora)) {
+            let lista = match e.nivel {
+                Level::View => &mut pol.ver,
+                Level::FullControl => &mut pol.controle_total,
+                Level::Master => &mut pol.master,
+            };
+            lista.push(e.grupo.clone());
+            pol.pedir_confirmacao |= e.confirmar;
+        }
+        Some(pol)
+    }
+
+    /// O usuário (ou grupo) mostrado na aba "Esta máquina": numa máquina
+    /// gerenciada, as entradas da política com o horário de cada uma.
+    pub fn usuarios_para_mostrar(&self) -> Vec<UserInfo> {
+        let Some(g) = &self.gerencia else { return self.users.iter().map(User::to_info).collect() };
+        let horario = |q: &gerencia::Horario| if q.e_sempre() { String::new() } else { format!(" ({})", q.descrever(gerencia::data_curta)) };
+        let pessoas = g.entradas.iter().map(|e| UserInfo {
+            access_id: e.viewer.to_string(),
+            name: format!("{}{}", e.nome, horario(&e.quando)),
+            level: e.nivel,
+            perms: e.nivel.default_perms(),
+            confirm: e.confirmar,
+            last_seen: 0,
+        });
+        let grupos = g.grupos.iter().map(|e| UserInfo {
+            access_id: "grupo do domínio".into(),
+            name: format!("{}{}", e.grupo, horario(&e.quando)),
+            level: e.nivel,
+            perms: e.nivel.default_perms(),
+            confirm: e.confirmar,
+            last_seen: 0,
+        });
+        pessoas.chain(grupos).collect()
+    }
+
+    /// Numa máquina gerenciada só o gerenciador altera; numa que não é, o
+    /// gerenciador não altera nada.
+    pub fn conferir_gerencia(&self, actor: &Actor) -> Result<(), StoreError> {
+        match (self.gerenciada(), actor) {
+            (true, Actor::Gerenciador) | (false, Actor::LocalUser | Actor::LocalAdmin | Actor::RemoteMaster(_)) => Ok(()),
+            (true, _) => Err(StoreError::NotAllowed(GERENCIADA)),
+            (false, Actor::Gerenciador) => Err(StoreError::NotAllowed("esta máquina não é gerenciada")),
+        }
+    }
+
+    /// Quem está nesta máquina a entrega ao gerenciador, depois de provar a
+    /// senha dele (a senha é a autorização: a tela não precisa de UAC): a
+    /// partir daqui vale só a política que ele mandar.
+    pub fn entrar_no_gerenciamento(&mut self, actor: &Actor, gerenciador: Gerenciador, politica: Politica, now: u64) -> Result<(), StoreError> {
+        if !matches!(actor, Actor::LocalAdmin | Actor::LocalUser) {
+            return Err(StoreError::NotAllowed("só quem está nesta máquina põe ela no gerenciamento"));
+        }
+        if self.gerenciada() {
+            return Err(StoreError::NotAllowed("esta máquina já é gerenciada"));
+        }
+        self.gerencia = Some(Gerencia {
+            gerenciador,
+            desde: now,
+            ultimo_contato: now,
+            politica: politica.numero,
+            senha_saida: String::new(),
+            tentativas: Default::default(),
+            entradas: Vec::new(),
+            grupos: Vec::new(),
+            log_enviado: now,
+        });
+        self.aviso_de_saida = None;
+        self.vigorar(politica);
+        Ok(())
+    }
+
+    /// Uma política nova do gerenciador; o número tem de crescer (ninguém
+    /// reapresenta uma velha).
+    pub fn aplicar_politica(&mut self, actor: &Actor, politica: Politica, now: u64) -> Result<(), StoreError> {
+        self.conferir_gerencia(actor)?;
+        let g = self.gerencia.as_mut().ok_or(StoreError::NotAllowed("esta máquina não é gerenciada"))?;
+        if politica.numero <= g.politica {
+            return Err(StoreError::StalePolicy);
+        }
+        g.politica = politica.numero;
+        g.ultimo_contato = now;
+        self.vigorar(politica);
+        Ok(())
+    }
+
+    /// Põe a política em vigor: as entradas e os grupos (decididos pelo
+    /// horário a cada conexão, em [`StoreData::vigente`]), a configuração e o
+    /// hash da senha. Os usuários locais deixam de valer.
+    fn vigorar(&mut self, politica: Politica) {
+        self.users.clear();
+        self.config = politica.config;
+        if let Some(g) = self.gerencia.as_mut() {
+            g.senha_saida = politica.senha_saida;
+            g.entradas = politica.entradas;
+            g.grupos = politica.grupos;
+        }
+    }
+
+    /// Sai do gerenciamento: o gerenciador (sem senha) ou quem está nesta
+    /// máquina (com a senha dele). A máquina volta ao modo de sempre **sem
+    /// usuários e sem convite**: não herda as regras do gerente. Senha errada
+    /// conta como tentativa (grave o store mesmo com o erro). Saindo por aqui,
+    /// fica o aviso para o gerenciador ([`StoreData::aviso_de_saida`]).
+    pub fn sair_do_gerenciamento(&mut self, actor: &Actor, senha: Option<&str>, now: u64) -> Result<(), StoreError> {
+        let g = self.gerencia.as_mut().ok_or(StoreError::NotAllowed("esta máquina não é gerenciada"))?;
+        match actor {
+            Actor::Gerenciador => {}
+            Actor::LocalAdmin | Actor::LocalUser => {
+                if let Some(espera) = g.tentativas.espera(now) {
+                    return Err(StoreError::TooManyAttempts(espera));
+                }
+                if !senha.is_some_and(|s| gerencia::senha_confere(&g.senha_saida, s)) {
+                    g.tentativas.falhou(now);
+                    return Err(StoreError::WrongPassword);
+                }
+            }
+            Actor::RemoteMaster(_) => return Err(StoreError::NotAllowed("só quem está nesta máquina (com a senha) ou o gerenciador tiram ela do gerenciamento")),
+        }
+        let saiu = self.gerencia.take().map(|g| g.gerenciador);
+        if *actor != Actor::Gerenciador {
+            self.aviso_de_saida = saiu;
+        }
+        self.users.clear();
+        self.invite.disable();
+        Ok(())
+    }
+
     pub fn has_master(&self) -> bool {
         self.users.iter().any(|u| u.level.is_master())
     }
@@ -108,6 +297,7 @@ impl StoreData {
     }
 
     pub fn add_user(&mut self, actor: &Actor, user: User) -> Result<(), StoreError> {
+        self.conferir_gerencia(actor)?;
         match actor {
             Actor::LocalUser => return Err(StoreError::NotAllowed("só administrador cadastra usuários")),
             Actor::LocalAdmin if user.level.is_master() && self.has_master() => {
@@ -123,6 +313,7 @@ impl StoreData {
     }
 
     pub fn update_user(&mut self, actor: &Actor, user: User) -> Result<(), StoreError> {
+        self.conferir_gerencia(actor)?;
         let idx = self.position(&user.access_id).ok_or(StoreError::NotFound)?;
         match actor {
             Actor::LocalUser => return Err(StoreError::NotAllowed("só administrador altera usuários")),
@@ -134,7 +325,7 @@ impl StoreData {
                     return Err(StoreError::NotAllowed("a máquina já tem master; só um master promove outro"));
                 }
             }
-            Actor::RemoteMaster(_) => {}
+            Actor::RemoteMaster(_) | Actor::Gerenciador => {}
         }
         let last_seen = self.users[idx].last_seen;
         self.users[idx] = User { last_seen, ..user };
@@ -142,6 +333,7 @@ impl StoreData {
     }
 
     pub fn remove_user(&mut self, actor: &Actor, id: &AccessId) -> Result<User, StoreError> {
+        self.conferir_gerencia(actor)?;
         let idx = self.position(id).ok_or(StoreError::NotFound)?;
         match actor {
             Actor::LocalUser => return Err(StoreError::NotAllowed("só administrador remove usuários")),
@@ -154,6 +346,7 @@ impl StoreData {
     }
 
     pub fn set_config(&mut self, actor: &Actor, config: HostConfig) -> Result<(), StoreError> {
+        self.conferir_gerencia(actor)?;
         if *actor == Actor::LocalUser {
             return Err(StoreError::NotAllowed("só administrador altera a configuração"));
         }
@@ -404,6 +597,171 @@ mod tests {
         }
         assert_eq!(s.log.len(), LOG_LIMIT);
         assert_eq!(s.log[0].time, 10);
+    }
+
+    // --- Máquina gerenciada ---
+
+    const SENHA: &str = "senha do gerente";
+
+    fn entrada(n: u8, nivel: Level, quando: gerencia::Horario) -> gerencia::Entrada {
+        gerencia::Entrada { viewer: id(n), nome: format!("p{n}"), nivel, confirmar: false, quando }
+    }
+
+    fn politica(numero: u64, entradas: Vec<gerencia::Entrada>) -> Politica {
+        Politica { numero, entradas, grupos: vec![], config: HostConfig::default(), senha_saida: gerencia::hash_leve(SENHA) }
+    }
+
+    fn gerenciada() -> StoreData {
+        let mut s = StoreData::default();
+        s.add_user(&Actor::LocalAdmin, master(1)).unwrap();
+        let g = Gerenciador { nome: "Central".into(), endereco: "10.0.0.1:47900".into(), chave: id(200) };
+        s.entrar_no_gerenciamento(&Actor::LocalAdmin, g, politica(1, vec![entrada(2, Level::FullControl, gerencia::Horario::sempre())]), 100).unwrap();
+        s
+    }
+
+    /// Segunda, `h` horas.
+    fn seg(h: u16) -> gerencia::Agora {
+        gerencia::Agora { unix: 1_000_000 + h as u64 * 3600, dia: 0, minuto: h * 60, segundo: 0 }
+    }
+
+    #[test]
+    fn entering_management_replaces_the_local_users_with_the_policy() {
+        let s = gerenciada();
+        assert!(s.gerenciada());
+        assert!(s.users.is_empty(), "os usuários locais deixam de valer");
+        let v = s.vigente(&seg(10));
+        assert!(v.find(&id(1)).is_none());
+        assert_eq!(v.find(&id(2)).unwrap().level, Level::FullControl);
+        let g = s.gerencia.as_ref().unwrap();
+        assert_eq!((g.desde, g.ultimo_contato, g.politica), (100, 100, 1));
+    }
+
+    #[test]
+    fn only_someone_on_this_machine_enters_and_only_once() {
+        let g = || Gerenciador { nome: "C".into(), endereco: "x:1".into(), chave: id(200) };
+        for actor in [Actor::RemoteMaster(id(1)), Actor::Gerenciador] {
+            let mut s = StoreData::default();
+            assert!(matches!(s.entrar_no_gerenciamento(&actor, g(), politica(1, vec![]), 0), Err(StoreError::NotAllowed(_))));
+        }
+        StoreData::default().entrar_no_gerenciamento(&Actor::LocalUser, g(), politica(1, vec![]), 0).unwrap();
+        let mut s = gerenciada();
+        assert!(matches!(s.entrar_no_gerenciamento(&Actor::LocalAdmin, g(), politica(9, vec![]), 0), Err(StoreError::NotAllowed(_))));
+    }
+
+    #[test]
+    fn outside_the_schedule_the_viewer_is_blocked_with_the_reason() {
+        let mut s = gerenciada();
+        let comercial = gerencia::Horario { dias: 0b11111, inicio: 8 * 60, fim: 18 * 60, de: 0, ate: 0 };
+        s.aplicar_politica(&Actor::Gerenciador, politica(2, vec![entrada(3, Level::View, comercial)]), 0).unwrap();
+        assert!(s.vigente(&seg(9)).find(&id(3)).is_some());
+        let noite = s.vigente(&seg(20));
+        assert!(noite.find(&id(3)).is_none());
+        assert!(noite.bloqueio(&id(3)).unwrap().contains("fora do horário"));
+        assert!(noite.bloqueio(&id(9)).is_none());
+        // Numa máquina que não é gerenciada, a vista é o próprio store.
+        let mut livre = StoreData::default();
+        livre.add_user(&Actor::LocalAdmin, user(4)).unwrap();
+        assert_eq!(livre.vigente(&seg(20)), livre);
+    }
+
+    #[test]
+    fn domain_groups_come_from_the_policy_in_their_hours() {
+        let mut s = gerenciada();
+        let comercial = gerencia::Horario { dias: 0b11111, inicio: 8 * 60, fim: 18 * 60, de: 0, ate: 0 };
+        let mut p = politica(2, vec![]);
+        p.grupos = vec![
+            gerencia::EntradaGrupo { grupo: "EMPRESA\\Suporte".into(), nivel: Level::FullControl, confirmar: true, quando: comercial },
+            gerencia::EntradaGrupo { grupo: "EMPRESA\\TI".into(), nivel: Level::Master, confirmar: false, quando: gerencia::Horario::sempre() },
+        ];
+        s.aplicar_politica(&Actor::Gerenciador, p, 0).unwrap();
+        let dia = s.dominio_gerenciado(&seg(9)).unwrap();
+        assert_eq!((dia.controle_total.len(), dia.master.len(), dia.pedir_confirmacao), (1, 1, true));
+        let noite = s.dominio_gerenciado(&seg(20)).unwrap();
+        assert_eq!((noite.controle_total.len(), noite.master.len(), noite.pedir_confirmacao), (0, 1, false));
+        assert!(StoreData::default().dominio_gerenciado(&seg(9)).is_none());
+        let mostrados = s.usuarios_para_mostrar();
+        assert!(mostrados.iter().any(|u| u.name.starts_with("EMPRESA\\Suporte (seg–sex")));
+    }
+
+    #[test]
+    fn a_managed_machine_is_changed_only_by_the_manager() {
+        let mut s = gerenciada();
+        for actor in [Actor::LocalUser, Actor::LocalAdmin, Actor::RemoteMaster(id(2))] {
+            assert_eq!(s.add_user(&actor, user(3)), Err(StoreError::NotAllowed(GERENCIADA)));
+            assert_eq!(s.update_user(&actor, User { level: Level::View, ..user(2) }), Err(StoreError::NotAllowed(GERENCIADA)));
+            assert_eq!(s.remove_user(&actor, &id(2)).unwrap_err(), StoreError::NotAllowed(GERENCIADA));
+            assert_eq!(s.set_config(&actor, HostConfig::default()), Err(StoreError::NotAllowed(GERENCIADA)));
+        }
+        s.add_user(&Actor::Gerenciador, master(3)).unwrap();
+        s.remove_user(&Actor::Gerenciador, &id(3)).unwrap();
+        s.set_config(&Actor::Gerenciador, HostConfig { allow_files: false, ..HostConfig::default() }).unwrap();
+    }
+
+    #[test]
+    fn the_manager_changes_nothing_on_an_unmanaged_machine() {
+        let mut s = StoreData::default();
+        assert!(matches!(s.add_user(&Actor::Gerenciador, user(1)), Err(StoreError::NotAllowed(_))));
+        assert!(matches!(s.aplicar_politica(&Actor::Gerenciador, politica(1, vec![]), 0), Err(StoreError::NotAllowed(_))));
+        assert!(matches!(s.sair_do_gerenciamento(&Actor::Gerenciador, None, 0), Err(StoreError::NotAllowed(_))));
+    }
+
+    #[test]
+    fn a_new_policy_must_have_a_bigger_number() {
+        let mut s = gerenciada();
+        assert_eq!(s.aplicar_politica(&Actor::Gerenciador, politica(1, vec![]), 200), Err(StoreError::StalePolicy));
+        assert!(matches!(s.aplicar_politica(&Actor::LocalAdmin, politica(2, vec![]), 200), Err(StoreError::NotAllowed(_))));
+        s.aplicar_politica(&Actor::Gerenciador, politica(2, vec![entrada(4, Level::View, gerencia::Horario::sempre())]), 200).unwrap();
+        let v = s.vigente(&seg(10));
+        assert!(v.find(&id(2)).is_none() && v.find(&id(4)).is_some());
+        let g = s.gerencia.as_ref().unwrap();
+        assert_eq!((g.politica, g.ultimo_contato), (2, 200));
+    }
+
+    #[test]
+    fn the_local_admin_leaves_with_the_password_and_nothing_is_inherited() {
+        let mut s = gerenciada();
+        s.invite.enable(Level::View, false, 100);
+        s.sair_do_gerenciamento(&Actor::LocalAdmin, Some(SENHA), 300).unwrap();
+        assert!(!s.gerenciada());
+        assert!(s.users.is_empty());
+        assert!(!s.invite.enabled);
+        assert_eq!(s.aviso_de_saida.as_ref().unwrap().nome, "Central", "o gerenciador fica sabendo depois");
+        // De volta ao modo de sempre: o admin local configura de novo.
+        s.add_user(&Actor::LocalAdmin, master(5)).unwrap();
+    }
+
+    #[test]
+    fn a_wrong_password_counts_and_then_waits() {
+        let mut s = gerenciada();
+        assert_eq!(s.sair_do_gerenciamento(&Actor::LocalAdmin, None, 300), Err(StoreError::WrongPassword));
+        for _ in 1..gerencia::TENTATIVAS_LIVRES {
+            assert_eq!(s.sair_do_gerenciamento(&Actor::LocalAdmin, Some("errada"), 300), Err(StoreError::WrongPassword));
+        }
+        // Nem a senha certa passa durante a espera.
+        assert_eq!(s.sair_do_gerenciamento(&Actor::LocalAdmin, Some(SENHA), 300), Err(StoreError::TooManyAttempts(gerencia::ESPERA_INICIAL)));
+        assert!(s.gerenciada());
+        s.sair_do_gerenciamento(&Actor::LocalAdmin, Some(SENHA), 300 + gerencia::ESPERA_INICIAL).unwrap();
+    }
+
+    #[test]
+    fn the_manager_removes_without_password_but_a_remote_master_cannot() {
+        let mut s = gerenciada();
+        assert!(matches!(s.sair_do_gerenciamento(&Actor::RemoteMaster(id(2)), Some(SENHA), 0), Err(StoreError::NotAllowed(_))));
+        s.sair_do_gerenciamento(&Actor::Gerenciador, None, 0).unwrap();
+        assert!(!s.gerenciada() && s.users.is_empty());
+        assert!(s.aviso_de_saida.is_none(), "foi o próprio gerenciador");
+        // O usuário local também sai, com a senha.
+        let mut s = gerenciada();
+        assert_eq!(s.sair_do_gerenciamento(&Actor::LocalUser, Some("errada"), 0), Err(StoreError::WrongPassword));
+        s.sair_do_gerenciamento(&Actor::LocalUser, Some(SENHA), 0).unwrap();
+    }
+
+    #[test]
+    fn an_old_store_without_management_still_loads() {
+        let json = serde_json::to_string(&StoreData::default()).unwrap().replace(",\"gerencia\":null", "");
+        assert!(!json.contains("gerencia"));
+        let s: StoreData = serde_json::from_str(&json).unwrap();
+        assert!(!s.gerenciada());
     }
 
     #[test]

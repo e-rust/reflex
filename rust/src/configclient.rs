@@ -46,7 +46,24 @@ fn connect() -> Result<std::os::unix::net::UnixStream, ConfigError> {
 
 /// Uma ida e volta no canal de configuração.
 pub fn request(req: &ConfigRequest) -> Result<ConfigResponse, ConfigError> {
-    let mut pipe = connect()?;
+    let pipe = connect()?;
+    ida_e_volta(pipe, req)
+}
+
+/// O gerenciamento: o serviço fala com o gerenciador pela rede, então a
+/// resposta pode demorar (chame fora da thread da tela).
+pub fn gerencia(p: crate::gerencia::proto::PedidoLocal) -> Result<crate::gerencia::proto::RespostaLocal, ConfigError> {
+    let pipe = connect()?;
+    #[cfg(unix)]
+    let _ = pipe.set_read_timeout(Some(std::time::Duration::from_secs(90)));
+    match ida_e_volta(pipe, &ConfigRequest::Gerencia(p))? {
+        ConfigResponse::Gerencia(r) => Ok(r),
+        ConfigResponse::Admin(AdminResponse::Err(e)) => Err(ConfigError::Protocol(e)),
+        other => Err(ConfigError::Protocol(format!("o serviço desta máquina não conhece o gerenciamento (atualize o Reflex): {other:?}"))),
+    }
+}
+
+fn ida_e_volta<P: std::io::Read + Write>(mut pipe: P, req: &ConfigRequest) -> Result<ConfigResponse, ConfigError> {
     let out = frame::encode(req).map_err(|e| ConfigError::Protocol(e.to_string()))?;
     pipe.write_all(&out).map_err(|e| ConfigError::Io(e.to_string()))?;
     pipe.flush().map_err(|e| ConfigError::Io(e.to_string()))?;

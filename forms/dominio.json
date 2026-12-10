@@ -1,0 +1,92 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmDominio",
+    "caption": "Reflex — conta do domínio",
+    "position": "screen_center",
+    "border_style": "single",
+    "topmost": true,
+    "on_show": "frmDominio_show",
+    "on_window_created": "frmDominio_window_created",
+    "width": 480,
+    "height": 330,
+    "padding": [24, 20],
+    "children": [
+      {
+        "class": "Label",
+        "name": "lblTituloDominio",
+        "text": "A máquina pede a conta do domínio",
+        "wrap": true,
+        "height": 25,
+        "align": "top",
+        "auto_size": true,
+        "font_size": 18,
+        "font_weight": "semibold"
+      },
+      {
+        "class": "Label",
+        "name": "lblInstrucaoDominio",
+        "text": "Entre com o usuário do domínio (EMPRESA\\usuário ou usuário@empresa.local) e a senha. A senha vai cifrada e não fica guardada.",
+        "wrap": true,
+        "height": 56,
+        "align": "top",
+        "margins": [0, 10, 0, 0],
+        "auto_size": true
+      },
+      {
+        "class": "Edit",
+        "name": "edtUsuarioDominio",
+        "placeholder": "EMPRESA\\usuário",
+        "height": 34,
+        "align": "top",
+        "margins": [0, 12, 0, 0]
+      },
+      {
+        "class": "Edit",
+        "name": "edtSenhaDominio",
+        "placeholder": "Senha",
+        "password": true,
+        "height": 34,
+        "align": "top",
+        "margins": [0, 8, 0, 0]
+      },
+      {
+        "class": "Label",
+        "name": "lblErroDominio",
+        "wrap": true,
+        "height": 0,
+        "align": "top",
+        "margins": [0, 6, 0, 0],
+        "auto_size": true,
+        "text_color": "danger"
+      },
+      {
+        "class": "Layout",
+        "name": "lyBotoesDominio",
+        "height": 36,
+        "align": "bottom",
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnEntrarDominio",
+            "text": "Entrar",
+            "default_button": true,
+            "width": 130,
+            "align": "right",
+            "margins": [8, 0, 0, 0],
+            "on_click": "btnEntrarDominio_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCancelarDominio",
+            "text": "Cancelar",
+            "width": 130,
+            "align": "right",
+            "on_click": "btnCancelarDominio_click"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -25,7 +25,7 @@ pub mod perms;
 /// (`Control::InviteNeeded`) a quem não é cadastrado.
 /// 11: a senha para a tela bloqueada e a de login no Linux (`Control::LockState`,
 /// `Unlock`, `UnlockResult`).
-pub const PROTOCOL_VERSION: u16 = 11;
+pub const PROTOCOL_VERSION: u16 = 12;
 
 /// Mensagem quando as versões não batem. Pura.
 pub fn version_mismatch(theirs: u16, who: &str) -> Option<String> {

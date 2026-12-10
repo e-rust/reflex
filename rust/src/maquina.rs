@@ -120,6 +120,10 @@ pub fn nivel(level: Level) -> &'static str {
     }
 }
 
+/// O aviso, no fim da linha do serviço, de que ninguém administra a máquina.
+/// Numa máquina gerenciada o gerenciador é quem administra: a tela tira o aviso.
+pub const SEM_MASTER: &str = " — sem master (cadastre um administrador)";
+
 /// O que a aba mostra para uma leitura. Pura.
 pub fn resumo(leitura: &Leitura) -> Resumo {
     let servico = format!("Serviço: {}", leitura.estado.label());
@@ -142,7 +146,7 @@ pub fn resumo(leitura: &Leitura) -> Resumo {
             let enderecos = if s.addresses.is_empty() { vec![format!("{}:{}", s.machine_name, s.port)] } else { s.addresses.clone() };
             let (convite, botao) = convite(s.invite.as_ref());
             Resumo {
-                servico: if s.has_master { servico } else { format!("{servico} — sem master (cadastre um administrador)") },
+                servico: if s.has_master { servico } else { format!("{servico}{SEM_MASTER}") },
                 id: format!("ID desta máquina: {}", s.fingerprint),
                 enderecos: format!("Endereços: {}", enderecos.join("   ")),
                 copiar: enderecos.join("\n"),

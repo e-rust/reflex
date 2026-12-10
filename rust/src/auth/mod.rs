@@ -6,9 +6,13 @@
 //! - [`invite`]: o código de acesso único rotativo;
 //! - [`pake`]: a prova do código por SPAKE2, amarrada ao canal TLS;
 //! - [`policy`]: quem pode entrar e com quais permissões;
-//! - [`admin`]: a API de administração (local e remota).
+//! - [`admin`]: a API de administração (local e remota);
+//! - [`dominio`]: a conta do domínio (AD): os grupos da GPO e o Kerberos;
+//! - [`gerencia`]: a máquina gerenciada (o gerenciador, a política, a senha de saída).
 
 pub mod admin;
+pub mod dominio;
+pub mod gerencia;
 pub mod identity;
 pub mod invite;
 pub mod pake;

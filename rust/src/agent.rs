@@ -19,7 +19,8 @@ use crate::proto::DEFAULT_PORT;
 use crate::hoststore::{hostname, open_store};
 use crate::identity_store::load_or_create_identity;
 
-fn machine_cert() -> Result<LocalCert, String> {
+/// O certificado desta máquina (o ID dela): o host e o gerenciador.
+pub(crate) fn machine_cert() -> Result<LocalCert, String> {
     let dir = paths::machine_dir();
     let name = hostname();
     let id = load_or_create_identity(&dir.join("identity.bin"), &name, Scope::Machine)?;
@@ -55,6 +56,8 @@ async fn serve() -> Result<(), String> {
         }
         // A aba "Esta máquina" fala com o agente (no Windows, com o serviço).
         std::thread::spawn(crate::config_pipe::serve);
+        // O gerenciamento: o elo com o gerenciador e, se houver, o gerenciador daqui.
+        std::thread::spawn(crate::gerencia::maquina::rodar);
     }
     let cert = machine_cert()?;
     let store = open_store()?;
@@ -87,6 +90,7 @@ async fn serve() -> Result<(), String> {
         user: None,
         hub: Arc::default(),
         invites: true,
+        dominio: Arc::new(crate::platform::negociar::dominio_host),
     });
     server::serve(listener, deps).await;
     Ok(())
@@ -101,6 +105,10 @@ async fn serve() -> Result<(), String> {
 pub fn run_login(user: &str) -> i32 {
     crate::platform::lock::set_login_user(user);
     crate::platform::gdm::restore_leftover();
+    // A conta do domínio: o agente da sessão (sem root) pede aqui.
+    if let Err(e) = crate::platform::negociar::servir_ajudante() {
+        log::warn!("conta do domínio para o agente: {e}");
+    }
     let rt = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
         Ok(rt) => rt,
         Err(e) => {
@@ -170,6 +178,7 @@ async fn serve_login() -> Result<(), String> {
         user: None,
         hub: Arc::default(),
         invites: false,
+        dominio: Arc::new(crate::platform::negociar::dominio_host),
     });
     tokio::spawn(server::serve(listener, deps));
     // A sessão abriu (pela senha ou por alguém na máquina): sai, soltando a

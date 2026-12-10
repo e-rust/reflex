@@ -23,6 +23,31 @@
       "name": "frmSenha",
       "file": "forms/senha.json",
       "auto_create": false
+    },
+    {
+      "name": "frmDominio",
+      "file": "forms/dominio.json",
+      "auto_create": false
+    },
+    {
+      "name": "frmGerenciar",
+      "file": "forms/gerenciar.json",
+      "auto_create": false
+    },
+    {
+      "name": "frmPessoa",
+      "file": "forms/pessoa.json",
+      "auto_create": false
+    },
+    {
+      "name": "frmRegra",
+      "file": "forms/regra.json",
+      "auto_create": false
+    },
+    {
+      "name": "frmMaquinaGer",
+      "file": "forms/maquina_ger.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",
@@ -33,7 +58,7 @@
   "locale": "pt-BR",
   "publish": {
     "app_name": "Reflex",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "icon": "assets/images/logo.png",
     "publisher": "e-rust",
     "windows": {

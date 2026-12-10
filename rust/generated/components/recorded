@@ -3,9 +3,29 @@
     "nanos": 1795967898362790900,
     "len": 2074
   },
+  "rust/frmDominio": {
+    "nanos": 1796859400650586800,
+    "len": 3479
+  },
+  "rust/frmGerenciar": {
+    "nanos": 1796862553415495700,
+    "len": 4276
+  },
+  "rust/frmMaquinaGer": {
+    "nanos": 1796862063810345600,
+    "len": 2940
+  },
+  "rust/frmPessoa": {
+    "nanos": 1796862032235805400,
+    "len": 3020
+  },
   "rust/frmPrincipal": {
-    "nanos": 1796086649192789300,
-    "len": 10004
+    "nanos": 1796862183403555500,
+    "len": 22709
+  },
+  "rust/frmRegra": {
+    "nanos": 1796862051630788000,
+    "len": 4851
   },
   "rust/frmSenha": {
     "nanos": 1796601644080494100,

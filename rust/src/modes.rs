@@ -37,6 +37,7 @@ pub fn main() {
             }
         }
         Some("--admin") => report(admin::run(&args[1..])),
+        Some("--politicas") => report(crate::politicas::run(&args[1..])),
         // A pergunta "deixar entrar?" que o agente abre na sessão do usuário.
         Some("--confirmar") => {
             logger::init("ui", false);
@@ -204,6 +205,7 @@ fn print_help() {
   reflex --status                          estado, ID da máquina e usuários (admin)
   reflex --baixar-openh264 [pasta]         baixa o encoder H.264 por CPU da Cisco (o --install já baixa)
   reflex --admin <endereço> <comando>      administra outra máquina como master (users list/add/remove…)
+  reflex --politicas [pasta]               grava os modelos da GPO (ADMX/ADML) da conta do domínio
   reflex --connect <endereço>              abre direto a janela de vídeo conectada
   reflex --probe <endereço> [seg] [png]    conecta sem janela, mede e salva o último quadro
         [--drag | --motion | --typing]    animação contínua, menu Iniciar ou digitação

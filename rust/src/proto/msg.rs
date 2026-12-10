@@ -49,9 +49,8 @@ pub enum Control {
     /// híbrido imagem + vídeo; sai no `HostReport`). No fim do enum: host
     /// antigo pula a mensagem.
     MeasureLossless(bool),
-    /// Host → viewer, depois do Hello: "você não está cadastrado aqui; prove o
-    /// código de convite" (o viewer responde com `InviteStart`, ou desiste se
-    /// não tem código).
+    /// Até o protocolo 11, o pedido do convite; desde o 12, o `AuthNeeded`.
+    /// Fica no lugar para não mudar o número das variantes seguintes.
     InviteNeeded,
     /// Host → viewer: a tela pede a senha de `user` (bloqueada, ou a tela de
     /// login com `login_screen`); `locked` false quando volta a aparecer. Só o
@@ -62,6 +61,20 @@ pub enum Control {
     Unlock { password: String },
     /// Host → viewer: a resposta ao `Unlock` (`reason`: o motivo da recusa).
     UnlockResult { ok: bool, reason: String },
+    /// Host → viewer, depois do Hello, a quem não é cadastrado (ou a todos, se
+    /// a máquina exige o domínio): como provar quem é. `invite`: pelo código de
+    /// convite (`InviteStart`); `domain`: pela conta do domínio, com o nome DNS
+    /// da máquina para o Kerberos (`DomainToken`). O viewer sem nenhum dos dois
+    /// desiste.
+    AuthNeeded { invite: bool, domain: Option<String> },
+    /// Os dois lados: um token do Negotiate (Kerberos ou NTLM), amarrado ao
+    /// canal TLS. O viewer manda o 1º; o host responde até provar, e o último
+    /// dele (a prova mútua) vem antes do `AuthResult`.
+    DomainToken { token: Vec<u8> },
+    /// Host → viewer: um aviso para quem está vendo (o horário liberado pelo
+    /// gerenciador vai acabar, ou acabou e a sessão vai fechar). No fim do
+    /// enum: viewer antigo pula a mensagem.
+    Aviso { texto: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -450,6 +463,34 @@ pub enum AdminRequest {
     /// espera alguém aqui clicar Permitir.
     SetSharing { enabled: bool, level: Level, confirm: bool },
     GetInvite,
+    /// O gerenciador desta máquina, se ela for gerenciada.
+    GetGerencia,
+    /// Sai do gerenciamento (o admin local, com a senha do gerenciador).
+    SairDoGerenciamento { senha: Senha },
+}
+
+/// Uma senha no caminho: não aparece em log (`{:?}`).
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Senha(pub String);
+
+impl std::fmt::Debug for Senha {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Senha(…)")
+    }
+}
+
+/// O gerenciador de uma máquina gerenciada, para a tela.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GerenciaInfo {
+    pub nome: String,
+    pub endereco: String,
+    /// Unix (s): quando entrou no gerenciamento.
+    pub desde: u64,
+    /// Unix (s): a última vez que o gerenciador mandou alguma coisa.
+    pub ultimo_contato: u64,
+    /// O número da política em vigor.
+    pub politica: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -461,6 +502,7 @@ pub enum AdminResponse {
     Log(Vec<LogEntry>),
     Invite(Option<InviteInfo>),
     Err(String),
+    Gerencia(Option<GerenciaInfo>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -554,6 +596,8 @@ pub enum ConfigRequest {
     Status,
     /// Uma operação de administração (usuários, config, convite, sessões).
     Admin(AdminRequest),
+    /// O gerenciamento (docs/gerenciamento.md): entrar, criar o gerenciador.
+    Gerencia(crate::gerencia::proto::PedidoLocal),
 }
 
 /// Resposta do serviço.
@@ -563,6 +607,7 @@ pub enum ConfigResponse {
     Admin(AdminResponse),
     /// A ação precisa de administrador e o cliente do pipe não é.
     NeedsAdmin,
+    Gerencia(crate::gerencia::proto::RespostaLocal),
 }
 
 /// Visão geral da máquina controlada, pra aba "Esta máquina".

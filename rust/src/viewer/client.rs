@@ -21,11 +21,17 @@ use crate::viewer::ViewerError;
 pub const NAO_CADASTRADO: &str =
     "esta máquina não tem o seu ID cadastrado: peça a quem está nela o código de convite (Esta máquina → Compartilhar acesso) ou que cadastre o seu ID";
 
-/// Como o viewer entra: pela chave (cadastrado) ou por um código de convite.
+/// Esta máquina só aceita a conta do domínio, e o viewer trouxe um convite.
+pub const SO_DOMINIO: &str = "esta máquina só aceita a conta do domínio: conecte sem o código de convite";
+
+/// Como o viewer entra: pela chave (cadastrado; se a máquina pedir, tenta o
+/// login do domínio deste computador), por um código de convite ou pela conta
+/// do domínio digitada.
 #[derive(Debug, Clone)]
 pub enum Credential {
     Key,
     Invite { code: String },
+    Domain(crate::auth::dominio::Credenciais),
 }
 
 /// O que a UI recebe do laço do viewer.
@@ -52,6 +58,8 @@ pub enum ViewerEvent {
     LockState { locked: bool, user: String, login_screen: bool },
     /// A resposta à senha mandada (`Err` com o motivo da recusa).
     UnlockResult(Result<(), String>),
+    /// Um aviso do host para quem está vendo (o horário vai acabar).
+    Aviso(String),
 }
 
 /// Resultado do handshake do viewer.
@@ -94,14 +102,35 @@ pub async fn connect_and_auth(
         return Err(ViewerError::Denied(reason));
     }
 
-    // Espera o AuthResult (pode vir antes o pedido do convite, para quem não é
-    // cadastrado lá, e o AwaitingConfirmation).
+    // Espera o AuthResult (pode vir antes o pedido da prova, para quem não é
+    // cadastrado lá, os tokens do domínio e o AwaitingConfirmation).
+    let mut negociacao: Option<Negociacao> = None;
     let (level, perms) = loop {
         match read_known::<_, Control>(&mut r).await? {
-            Control::InviteNeeded => match &cred {
-                Credential::Invite { code } => prove_invite(&mut w, &mut r, code, &conn.channel_binding()).await?,
-                Credential::Key => return Err(ViewerError::Denied(NAO_CADASTRADO.into())),
+            Control::AuthNeeded { invite, domain } => match (&cred, domain) {
+                (Credential::Invite { code }, _) if invite => prove_invite(&mut w, &mut r, code, &conn.channel_binding()).await?,
+                (Credential::Invite { .. }, Some(_)) => return Err(ViewerError::Denied(SO_DOMINIO.into())),
+                (Credential::Domain(_), None) => return Err(ViewerError::Denied("esta máquina não aceita a conta do domínio".into())),
+                (Credential::Key | Credential::Domain(_), Some(alvo)) => {
+                    let digitada = match &cred {
+                        Credential::Domain(c) => Some(c.clone()),
+                        _ => None,
+                    };
+                    let mut n = Negociacao::nova(alvo, conn.channel_binding(), digitada).await?;
+                    if let Some(t) = n.passo(None).await? {
+                        write_msg(&mut w, &Control::DomainToken { token: t }).await?;
+                    }
+                    negociacao = Some(n);
+                }
+                _ => return Err(ViewerError::Denied(NAO_CADASTRADO.into())),
             },
+            Control::DomainToken { token } => {
+                if let Some(n) = negociacao.as_mut()
+                    && let Some(t) = n.passo(Some(token)).await?
+                {
+                    write_msg(&mut w, &Control::DomainToken { token: t }).await?;
+                }
+            }
             Control::AwaitingConfirmation => on_await(),
             Control::AuthResult(ar) if ar.ok => break (ar.level.unwrap_or(Level::View), ar.perms),
             Control::AuthResult(ar) => return Err(ViewerError::Denied(ar.reason)),
@@ -120,6 +149,46 @@ pub async fn admin(connected: &mut Connected, req: AdminRequest) -> Result<Admin
         if let Control::AdminReply { id: 1, res } = read_known::<_, Control>(r).await? {
             return Ok(res);
         }
+    }
+}
+
+/// O lado do viewer da troca de tokens do domínio. Cada passo pode falar com
+/// o controlador de domínio: roda fora da thread do tokio.
+struct Negociacao {
+    iniciador: Option<Box<dyn crate::auth::dominio::Iniciador>>,
+    /// Ainda não mandou nada: um erro aqui é falta do login (pede a senha).
+    primeiro: bool,
+    pronto: bool,
+}
+
+impl Negociacao {
+    /// Sem as credenciais (sem login do domínio aqui, ou a senha digitada
+    /// errada, que o Kerberos do Linux já confere aqui) a tela pede de novo.
+    async fn nova(alvo: String, binding: [u8; 32], cred: Option<crate::auth::dominio::Credenciais>) -> Result<Self, ViewerError> {
+        let iniciador = tokio::task::spawn_blocking(move || crate::platform::negociar::iniciador(&alvo, &binding, cred.as_ref()))
+            .await
+            .map_err(|e| ViewerError::Denied(e.to_string()))?
+            .map_err(ViewerError::DomainLogin)?;
+        Ok(Self { iniciador: Some(iniciador), primeiro: true, pronto: false })
+    }
+
+    /// O próximo token a mandar (se houver). Depois de pronto, ignora o resto.
+    async fn passo(&mut self, entrada: Option<Vec<u8>>) -> Result<Option<Vec<u8>>, ViewerError> {
+        if self.pronto {
+            return Ok(None);
+        }
+        let Some(mut ini) = self.iniciador.take() else { return Ok(None) };
+        let (ini, r) = tokio::task::spawn_blocking(move || {
+            let r = ini.passo(entrada.as_deref());
+            (ini, r)
+        })
+        .await
+        .map_err(|e| ViewerError::Denied(e.to_string()))?;
+        self.iniciador = Some(ini);
+        let primeiro = std::mem::replace(&mut self.primeiro, false);
+        let (saida, pronto) = r.map_err(|e| if primeiro { ViewerError::DomainLogin(e) } else { ViewerError::Denied(format!("conta do domínio: {e}")) })?;
+        self.pronto = pronto;
+        Ok(saida)
     }
 }
 
@@ -266,6 +335,9 @@ pub async fn run(
             }
             Control::UnlockResult { ok, reason } => {
                 let _ = events.send(ViewerEvent::UnlockResult(if ok { Ok(()) } else { Err(reason) }));
+            }
+            Control::Aviso { texto } => {
+                let _ = events.send(ViewerEvent::Aviso(texto));
             }
             _ => {}
         }
