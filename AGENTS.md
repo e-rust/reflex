@@ -30,7 +30,7 @@ e `git rm`. Arquivo novo pelo `edit_code`: o caminho é relativo a `rust/`
 |---|---|
 | `rust/src/modes.rs` | o `main`: interface, `--service`, `--agent`, `--user` e a CLI |
 | `rust/src/sessao.rs` | uma conexão (viewer) sem tela; entrega quadros e cursor numa `Saida` |
-| `rust/src/video/` | a janela de vídeo: geometria (pura), Win32 pelo `HWND`, gancho de teclado |
+| `rust/src/video/` | a janela de vídeo: geometria (pura), o que vai pra lá a partir dos eventos do Aylis e, no Windows, o gancho de teclado |
 | `rust/src/maquina.rs`, `escolha.rs` | a aba "Esta máquina" e as listas de opções, sem tela |
 | `forms/principal.json`, `forms/video.json` | a janela principal e a de vídeo |
 | `rust/tests/` | os testes de integração (GPU, FFmpeg, rede: `#[ignore]`) |

@@ -65,7 +65,7 @@ sessão nova.
 | Decodificar (viewer) | FFmpeg (placa ou software), sem perda | **openh264** (decodifica também) e sem perda: sem FFmpeg |
 | Teclado e mouse (host) | `SendInput` | `NotifyKeyboardKeycode` / `NotifyPointerMotionAbsolute` do Mutter (sem `uinput`, sem root) |
 | Teclas no protocolo | scancode PC (conjunto 1) + estendida | o mesmo no fio; tabela scancode ↔ keycode do evdev nas duas pontas |
-| Janela de vídeo (viewer) | gancho Win32 pelo `HWND` (Win, Alt+Tab) | eventos de teclado e mouse do próprio Aylis |
+| Janela de vídeo (viewer) | eventos do Aylis; o teclado inteiro (Win, Alt+Tab) por um gancho próprio | eventos do Aylis; o teclado inteiro pelo `KeyboardCapture` |
 | Clipboard | API do Windows (todos os formatos) | host: a do Mutter (`SelectionRead`/`SelectionWrite`); viewer: a do Aylis. Texto e imagem primeiro |
 | Arquivos copiados | arquivos virtuais colados no Explorer | depois (sem equivalente direto) |
 | Processos | serviço (sessão 0) + agente (SYSTEM) + processo do usuário | serviço do **systemd** (root) + agente **como o usuário** da sessão gráfica (precisa do D-Bus dela) |
@@ -133,14 +133,14 @@ Com o `ufw` ligado, libere a porta 47800 (UDP e TCP).
 ## Teclado no viewer
 
 O protocolo manda a tecla **física** (scancode PC + estendida): com isso o
-layout que vale é o da máquina remota (ABNT2, teclas mortas, atalhos). No
-Windows a janela de vídeo lê o scancode das mensagens do Win32; no Linux, o
-`KeyEvent` do Aylis traz o `scancode` do evdev (desde o Aylis 0.11.0), que o
-`keymap` traduz pro do PC.
+layout que vale é o da máquina remota (ABNT2, teclas mortas, atalhos). Quem o
+dá é o `scancode` do `KeyEvent` do Aylis: no Windows já é o do PC (`0xE0__`
+nas estendidas); no Linux, o do evdev, que o `keymap` traduz.
 
 O teclado inteiro (Super, Alt+Tab, Alt+F4...) vai pelo `KeyboardCapture` do
-Aylis, ligado na janela de vídeo só no Linux (no Windows segue o gancho
-próprio). No Wayland é o *keyboard shortcuts inhibit*: o GNOME pergunta
+Aylis, ligado na janela de vídeo só no Linux. No Windows segue o gancho
+próprio: o do Aylis roda na thread da tela, a que desenha o vídeo, e o Windows
+tira um gancho que demora a responder. No Wayland é o *keyboard shortcuts inhibit*: o GNOME pergunta
 "Permitir inibir atalhos" e, sem um `.desktop` do app, pergunta de novo a
 cada abertura; Super+Esc devolve os atalhos ao GNOME.
 
@@ -259,6 +259,12 @@ cada abertura; Super+Esc devolve os atalhos ao GNOME.
   reconectou sozinho. Enquanto um viewer espera na tela de login, o motor
   tenta abrir a captura a cada segundo; o aviso sai na 1ª falha e a cada 20
   (a lista de monitores, que avisava a cada tentativa, passou para debug).
+- **22/12/2026 — Aylis 0.31.0 e uma janela de vídeo só.** O Windows deixou o
+  código próprio do Win32 (mouse, roda, cursor, escala, tamanho, travas) e usa
+  os eventos do Aylis, como o Linux; de próprio ficou o gancho de teclado. Os
+  dois passaram a pedir o tamanho da janela já ao abrir, na resolução "igual à
+  janela": no Linux o pedido saía depois do ajuste ao 1º quadro, com o tamanho
+  que a tela remota já tinha.
 - **Pendente:** o H.264 no Linux (o openh264 pra Linux: decodificar no viewer
   e codificar no host — hoje só o sem perda), o clipboard (o GNOME não tem o
   *data-control* do Wayland: o do Aylis cai no X11), o vídeo da tela de

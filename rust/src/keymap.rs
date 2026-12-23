@@ -27,8 +27,28 @@ const TABLE: [(u16, bool, u32); 20] = [
     (0x5D, true, 127),  // KEY_COMPOSE (menu)
 ];
 
-/// O evdev das travas (o viewer manda o estado delas à parte, não a tecla).
-pub const EVDEV_LOCKS: [u32; 3] = [58, 69, 70]; // Caps, Num, Scroll
+/// O `scancode` do `KeyEvent` das travas: Caps, Num e Scroll (o viewer manda o
+/// estado delas à parte, não a tecla).
+#[cfg(not(windows))]
+pub const LOCKS: [u32; 3] = [58, 69, 70];
+#[cfg(windows)]
+pub const LOCKS: [u32; 3] = [0x3A, 0xE045, 0x46];
+
+/// O `scancode` do `KeyEvent` do Aylis (o código da tecla neste sistema) → o
+/// scancode do PC + estendida. Pura.
+pub fn from_event(scancode: u32) -> Option<(u16, bool)> {
+    if cfg!(windows) { pc_from_windows(scancode) } else { pc_scancode(scancode) }
+}
+
+/// O scancode do Windows no `KeyEvent` (`0xE0__` nas estendidas). Pura.
+fn pc_from_windows(code: u32) -> Option<(u16, bool)> {
+    match (code >> 8, (code & 0xFF) as u16) {
+        (_, 0) => None,
+        (0, s) => Some((s, false)),
+        (0xE0, s) => Some((s, true)),
+        _ => None,
+    }
+}
 
 /// Scancode do PC → evdev. Pura.
 pub fn evdev_key(scancode: u16, extended: bool) -> Option<u32> {
@@ -61,6 +81,15 @@ mod tests {
         assert_eq!(evdev_key(0x73, false), Some(89)); // ABNT2 /?
         assert_eq!(evdev_key(0x00, false), None);
         assert_eq!(evdev_key(0x1E, true), None);
+    }
+
+    #[test]
+    fn windows_codes_split_the_extended_prefix() {
+        assert_eq!(pc_from_windows(0x1E), Some((0x1E, false))); // A
+        assert_eq!(pc_from_windows(0xE05B), Some((0x5B, true))); // Windows
+        assert_eq!(pc_from_windows(0x73), Some((0x73, false))); // ABNT2 /?
+        assert_eq!(pc_from_windows(0), None); // o sistema não disse
+        assert_eq!(pc_from_windows(0xE11D), None);
     }
 
     #[test]

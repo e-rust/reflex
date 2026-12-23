@@ -49,6 +49,12 @@ impl Timer {
     pub fn set_one_shot(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "one_shot", value)
     }
+    pub fn run_hidden(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "run_hidden").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_run_hidden(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "run_hidden", value)
+    }
     pub fn on_timer(self, ui: &Ui) -> String {
         handles::text(ui, handles::read(ui, self.id, "on_timer"))
     }

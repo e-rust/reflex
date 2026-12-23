@@ -1,7 +1,6 @@
 {
   "aylis_project": 1,
   "name": "Reflex",
-  "language": "rust",
   "main_form": "frmPrincipal",
   "forms": [
     {

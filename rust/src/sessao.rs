@@ -128,7 +128,7 @@ pub struct Saida {
 }
 
 impl Saida {
-    fn new(poster: Poster, janela: Janela) -> Self {
+    pub fn new(poster: Poster, janela: Janela) -> Self {
         Self {
             quadro: Mutex::default(),
             cursor: Mutex::default(),

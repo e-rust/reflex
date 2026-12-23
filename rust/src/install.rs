@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::platform::{elevation, paths, sas, service_ctrl};
+use crate::platform::{paths, sas, service_ctrl};
 
 use crate::hoststore;
 use crate::vdd;
@@ -17,7 +17,7 @@ use crate::vdd;
 const FIREWALL_RULE: &str = "Reflex";
 
 pub fn require_admin() -> Result<(), String> {
-    if elevation::is_elevated() {
+    if aylis::platform::is_elevated() {
         Ok(())
     } else {
         Err("este comando precisa de um terminal como administrador".into())

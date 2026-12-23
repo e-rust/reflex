@@ -6,7 +6,6 @@
     "caption": "Reflex",
     "position": "screen_center",
     "key_preview": true,
-    "on_show": "frmVideo_show",
     "on_window_created": "frmVideo_window_created",
     "on_close": "frmVideo_close",
     "on_activate": "frmVideo_activate",

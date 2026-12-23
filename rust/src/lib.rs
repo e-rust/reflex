@@ -34,7 +34,7 @@ mod agent;
 mod cli;
 mod hoststore;
 mod identity_store;
-// A tecla física no Linux (host e viewer); o Windows usa o scancode direto.
+// A tecla física: a do Aylis na janela de vídeo e a do evdev (Linux).
 #[cfg_attr(windows, allow(dead_code))]
 mod keymap;
 mod logger;

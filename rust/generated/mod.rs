@@ -66,7 +66,6 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmPrincipal.btnGerenteRemover_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnGerenteRemover_click));
     ui.register_handler("frmPrincipal.lstRecentes_change", aylis::prelude::instances::form_handler(FrmPrincipal::lstRecentes_change));
     ui.register_form_class("frmVideo", FrmVideo::bind);
-    ui.register_handler("frmVideo.frmVideo_show", aylis::prelude::instances::form_handler(FrmVideo::frmVideo_show));
     ui.register_handler("frmVideo.frmVideo_window_created", aylis::prelude::instances::form_handler(FrmVideo::frmVideo_window_created));
     ui.register_handler("frmVideo.frmVideo_close", aylis::prelude::instances::form_handler(FrmVideo::frmVideo_close));
     ui.register_handler("frmVideo.frmVideo_activate", aylis::prelude::instances::form_handler(FrmVideo::frmVideo_activate));
