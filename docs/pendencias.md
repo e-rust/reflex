@@ -136,7 +136,7 @@ Hoje ele dá os encoders das placas, todos os decoders e o swscale (66 MB do
   extensões da Store);
 - H.264 pela CPU, codificar **e decodificar**, pelo **openh264** da Cisco (a
   patente coberta pelo binário dela);
-- AV1 sem placa no viewer pelo **dav1d** (BSD);
+- AV1 sem placa no viewer pelo **dav1d** (BSD; hoje já é ele, dentro do FFmpeg);
 - some a dúvida de patente do decoder por software do FFmpeg.
 
 Caminho intermediário, se a troca demorar: um FFmpeg LGPL mínimo, só com os

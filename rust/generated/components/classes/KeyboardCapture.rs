@@ -31,6 +31,12 @@ impl KeyboardCapture {
     pub fn set_alt_f4(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "alt_f4", value)
     }
+    pub fn all_keys(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "all_keys").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_all_keys(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "all_keys", value)
+    }
     pub fn on_capture_change(self, ui: &Ui) -> String {
         handles::text(ui, handles::read(ui, self.id, "on_capture_change"))
     }

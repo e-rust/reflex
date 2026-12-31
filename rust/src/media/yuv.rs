@@ -1,54 +1,10 @@
-//! YUV 4:2:0 ↔ BGRA, BT.709 de faixa limitada (o mesmo do conversor da GPU).
-//! Feito à mão em vez do swscale: o swscale usa BT.601 por padrão e as cores
-//! sairiam levemente erradas.
+//! BGRA → YUV (NV12, I420 e 4:4:4), BT.709 de faixa limitada (o mesmo do
+//! conversor da GPU). Feito à mão em vez do swscale: o swscale usa BT.601 por
+//! padrão e as cores sairiam levemente erradas. A volta é do decoder do Aylis.
 //!
-//! Volta (×256): R = 1,164(Y−16) + 1,793(V−128);
-//! G = 1,164(Y−16) − 0,213(U−128) − 0,533(V−128); B = 1,164(Y−16) + 2,112(U−128).
-//!
-//! Ida (×65536, ver [`bgra_to_nv12`]): Y = 16 + 219/255·(0,2126R + 0,7152G + 0,0722B);
+//! ×65536 (ver [`bgra_to_nv12`]): Y = 16 + 219/255·(0,2126R + 0,7152G + 0,0722B);
 //! U e V = 128 + 224/255·(…) sobre a média de cada bloco 2×2 (o que a amostragem
 //! bilinear do shader faz).
-
-#[inline]
-fn clamp(v: i32) -> u8 {
-    v.clamp(0, 255) as u8
-}
-
-#[inline]
-fn pixel(y: u8, u: u8, v: u8) -> [u8; 4] {
-    let c = (y as i32 - 16) * 298 + 128;
-    let d = u as i32 - 128;
-    let e = v as i32 - 128;
-    [clamp((c + 541 * d) >> 8), clamp((c - 55 * d - 136 * e) >> 8), clamp((c + 459 * e) >> 8), 255]
-}
-
-/// NV12 (Y + UV intercalado) → BGRA compacto (`w*4` por linha).
-#[allow(clippy::too_many_arguments)]
-pub fn nv12_to_bgra(y: &[u8], y_stride: usize, uv: &[u8], uv_stride: usize, w: usize, h: usize, out: &mut [u8]) {
-    for row in 0..h {
-        let yr = &y[row * y_stride..];
-        let uvr = &uv[(row / 2) * uv_stride..];
-        let o = &mut out[row * w * 4..(row + 1) * w * 4];
-        for col in 0..w {
-            let ci = (col / 2) * 2;
-            o[col * 4..col * 4 + 4].copy_from_slice(&pixel(yr[col], uvr[ci], uvr[ci + 1]));
-        }
-    }
-}
-
-/// I420 (Y, U, V separados) → BGRA compacto.
-#[allow(clippy::too_many_arguments)]
-pub fn i420_to_bgra(y: &[u8], y_stride: usize, u: &[u8], u_stride: usize, v: &[u8], v_stride: usize, w: usize, h: usize, out: &mut [u8]) {
-    for row in 0..h {
-        let yr = &y[row * y_stride..];
-        let ur = &u[(row / 2) * u_stride..];
-        let vr = &v[(row / 2) * v_stride..];
-        let o = &mut out[row * w * 4..(row + 1) * w * 4];
-        for col in 0..w {
-            o[col * 4..col * 4 + 4].copy_from_slice(&pixel(yr[col], ur[col / 2], vr[col / 2]));
-        }
-    }
-}
 
 // Coeficientes da ida, ×65536. Cada linha de U e V soma zero (cinza → 128).
 const YR: i32 = 11966;
@@ -231,18 +187,6 @@ fn take_band<'a>(plane: &mut &'a mut [u8], len: usize) -> &'a mut [u8] {
     band
 }
 
-/// YUV 4:4:4 planar → BGRA compacto.
-#[allow(clippy::too_many_arguments)]
-pub fn yuv444_to_bgra(y: &[u8], y_stride: usize, u: &[u8], u_stride: usize, v: &[u8], v_stride: usize, w: usize, h: usize, out: &mut [u8]) {
-    for row in 0..h {
-        let (yr, ur, vr) = (&y[row * y_stride..], &u[row * u_stride..], &v[row * v_stride..]);
-        let o = &mut out[row * w * 4..(row + 1) * w * 4];
-        for col in 0..w {
-            o[col * 4..col * 4 + 4].copy_from_slice(&pixel(yr[col], ur[col], vr[col]));
-        }
-    }
-}
-
 /// [`bgra_to_nv12`] dividido em faixas horizontais, uma por thread.
 pub fn bgra_to_nv12_par(src: &[u8], src_stride: usize, w: usize, h: usize, out: Nv12Planes, threads: usize) {
     let pairs = h / 2;
@@ -340,6 +284,14 @@ pub fn nv12_to_i420(y_src: &[u8], y_src_stride: usize, uv_src: &[u8], uv_src_str
 mod tests {
     use super::*;
 
+    /// A volta de um pixel (×256), pra conferir a ida: BGRA.
+    fn pixel(y: u8, u: u8, v: u8) -> [u8; 4] {
+        let c = (y as i32 - 16) * 298 + 128;
+        let (d, e) = (u as i32 - 128, v as i32 - 128);
+        let clamp = |v: i32| (v >> 8).clamp(0, 255) as u8;
+        [clamp(c + 541 * d), clamp(c - 55 * d - 136 * e), clamp(c + 459 * e), 255]
+    }
+
     // Valores que o conversor da GPU (e o OBS) produz pra branco/preto/vermelho.
     #[test]
     fn white_black_red_roundtrip() {
@@ -347,26 +299,6 @@ mod tests {
         assert_eq!(pixel(16, 128, 128), [0, 0, 0, 255]);
         let red = pixel(63, 102, 240);
         assert!(red[2] >= 250 && red[1] <= 3 && red[0] <= 3, "{red:?}");
-    }
-
-    #[test]
-    fn nv12_shares_chroma_between_2x2_pixels() {
-        // 2x2: Y todos 235 (branco), UV neutro.
-        let y = [235u8, 235, 235, 235];
-        let uv = [128u8, 128];
-        let mut out = [0u8; 16];
-        nv12_to_bgra(&y, 2, &uv, 2, 2, 2, &mut out);
-        assert!(out.iter().all(|&b| b == 255));
-    }
-
-    #[test]
-    fn i420_matches_nv12() {
-        let y = [100u8, 120, 140, 160];
-        let mut a = [0u8; 16];
-        let mut b = [0u8; 16];
-        nv12_to_bgra(&y, 2, &[90, 170], 2, 2, 2, &mut a);
-        i420_to_bgra(&y, 2, &[90], 1, &[170], 1, 2, 2, &mut b);
-        assert_eq!(a, b);
     }
 
     fn to_nv12(bgra: &[u8], w: usize, h: usize) -> (Vec<u8>, Vec<u8>) {
@@ -470,20 +402,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "medida de tempo"]
-    fn nv12_to_bgra_speed() {
-        let (w, h) = (2560usize, 1600usize);
-        let y: Vec<u8> = (0..w * h).map(|i| (i * 7 % 220 + 16) as u8).collect();
-        let uv: Vec<u8> = (0..w * h / 2).map(|i| (i * 13 % 200 + 20) as u8).collect();
-        let mut out = vec![0u8; w * h * 4];
-        let t = std::time::Instant::now();
-        for _ in 0..10 {
-            nv12_to_bgra(&y, w, &uv, w, w, h, &mut out);
-        }
-        println!("NV12 → BGRA 2560x1600: {:?}", t.elapsed() / 10);
-    }
-
-    #[test]
     fn parallel_conversion_equals_serial_with_padded_strides() {
         let (w, h) = (6usize, 10usize);
         let src_stride = w * 4 + 8;
@@ -519,10 +437,8 @@ mod tests {
         let mut bgra = [0u8, 0, 255, 255].to_vec();
         bgra.extend([255u8, 0, 0, 255]);
         let (y, u, v) = to_444(&bgra, 2, 1, 1);
-        let stride = 2 + 3;
-        let mut out = [0u8; 8];
-        yuv444_to_bgra(&y, stride, &u, stride, &v, stride, 2, 1, &mut out);
-        for (got, want) in [(&out[..3], [0u8, 0, 255]), (&out[4..7], [255, 0, 0])] {
+        for (x, want) in [[0u8, 0, 255], [255, 0, 0]].into_iter().enumerate() {
+            let got = pixel(y[x], u[x], v[x]);
             for c in 0..3 {
                 assert!((got[c] as i32 - want[c] as i32).abs() <= 3, "{got:?} vs {want:?}");
             }
@@ -537,16 +453,5 @@ mod tests {
         for t in [2, 3, 4, 16] {
             assert_eq!(to_444(&src, w, h, t), serial, "{t} threads");
         }
-    }
-
-    #[test]
-    fn strides_are_respected() {
-        // Linha com folga (stride 4 pra largura 2).
-        let y = [235u8, 235, 0, 0, 16, 16, 0, 0];
-        let uv = [128u8, 128, 0, 0];
-        let mut out = [0u8; 16];
-        nv12_to_bgra(&y, 4, &uv, 4, 2, 2, &mut out);
-        assert_eq!(&out[..4], &[255, 255, 255, 255]);
-        assert_eq!(&out[8..12], &[0, 0, 0, 255]);
     }
 }

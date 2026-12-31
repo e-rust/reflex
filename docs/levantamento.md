@@ -161,7 +161,7 @@ Sessão 0 (sem tela)                       Sessão do console (1, 2…)
                                           └──────────────────────────────┘
 ```
 
-- **Serviço** (crate `windows-service`), conta LocalSystem, início automático.
+- **Serviço** (a ponte com o SCM é a do `aylis::platform_console`), conta LocalSystem, início automático.
   A sessão 0 não tem tela nem placa de vídeo útil: o serviço **não captura**.
   Ele cuida da rede e da autenticação (assim a máquina atende antes do login)
   e lança o agente.

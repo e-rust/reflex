@@ -4,15 +4,12 @@
 //! que o [`crate::keymap`] traduz pro scancode do PC); o cursor remoto vira o
 //! cursor daqui pelo `set_cursor_image`.
 //!
-//! - [`geometria`]: a conta (onde a imagem fica, o mouse, o tamanho), pura;
-//! - `teclado` (Windows): o gancho que manda o teclado inteiro pra lá, com
-//!   Win, Alt+Tab e cia. No Linux quem os traz é o `KeyboardCapture` do form.
-//!   O dele no Windows roda na thread da tela, a que desenha o vídeo: o
-//!   Windows tira um gancho que demora (ver [`teclado`]).
+//! O teclado vai inteiro pra lá (Win, Alt+Tab, Alt+F4 e cia.) pelo
+//! `KeyboardCapture` do form; Ctrl+Alt+Del e Win+L ficam com o sistema daqui.
+//!
+//! - [`geometria`]: a conta (onde a imagem fica, o mouse, o tamanho), pura.
 
 pub mod geometria;
-#[cfg(windows)]
-pub mod teclado;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -67,8 +64,6 @@ pub struct Estado {
     cursor_mostrado: Option<CursorPick>,
     /// A forma que está na `Image` do cursor desenhado.
     pub cursor_img: Option<u32>,
-    #[cfg(windows)]
-    teclado: Option<teclado::KeyboardHook>,
 }
 
 impl Estado {
@@ -93,26 +88,11 @@ impl Estado {
             mostrada: false,
             cursor_mostrado: None,
             cursor_img: None,
-            #[cfg(windows)]
-            teclado: None,
         }
     }
 
-    /// Windows: a janela `hwnd` existe: o teclado inteiro vai pra lá.
-    #[cfg(windows)]
-    pub fn prender_teclado(&mut self, hwnd: isize) {
-        self.teclado = teclado::KeyboardHook::install(hwnd, self.input.clone());
-        if self.teclado.is_none() {
-            log::warn!("gancho de teclado indisponível: atalhos do Windows ficam neste PC");
-        }
-    }
-
-    /// A janela fechou: solta o teclado e as teclas apertadas lá.
+    /// A janela fechou: solta as teclas apertadas lá.
     pub fn fechar(&mut self) {
-        #[cfg(windows)]
-        {
-            self.teclado = None;
-        }
         let _ = self.input.send(Input::ReleaseAll);
         self.saida.fechar();
     }
@@ -197,8 +177,7 @@ impl Estado {
     }
 
     /// Uma tecla física (o `scancode` do `KeyEvent`). As travas não vão como
-    /// tecla: ao soltar, vai o estado delas (`modifiers`). No Windows, com o
-    /// gancho, só as travas chegam aqui.
+    /// tecla: ao soltar, vai o estado delas (`modifiers`).
     pub fn tecla(&mut self, scancode: u32, down: bool, modifiers: Modifiers) {
         if crate::keymap::LOCKS.contains(&scancode) {
             if !down {

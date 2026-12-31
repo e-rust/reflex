@@ -1,50 +1,9 @@
-//! Privilégio de administrador (§5.3): a aba "Esta máquina" só altera a
-//! configuração com elevação, e o serviço confere se o cliente do pipe é
-//! administrador antes de aceitar uma alteração.
+//! Privilégio de administrador (§5.3): o serviço confere se o cliente do pipe
+//! é administrador antes de aceitar uma alteração. (Quem pede a elevação é a
+//! aba "Esta máquina", pelo `run_elevated_wait` do Aylis.)
 
-use std::path::Path;
-
-use windows::core::PCWSTR;
-use windows::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, HANDLE};
+use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Security::{CheckTokenMembership, CreateWellKnownSid, WinBuiltinAdministratorsSid, PSID, SECURITY_MAX_SID_SIZE};
-use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject, INFINITE};
-use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
-use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
-
-use crate::platform::wide;
-
-/// Roda `exe args` como administrador (o Windows pergunta pelo UAC), sem
-/// janela, e espera o fim. Devolve o código de saída; `Err` se a pessoa
-/// recusou o UAC ou o Windows não abriu. Bloqueia: fora da thread da tela.
-pub fn run_elevated(exe: &Path, args: &str) -> Result<u32, String> {
-    let verb = wide("runas");
-    let file = wide(&exe.display().to_string());
-    let params = wide(args);
-    let mut info = SHELLEXECUTEINFOW {
-        cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
-        fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
-        lpVerb: PCWSTR(verb.as_ptr()),
-        lpFile: PCWSTR(file.as_ptr()),
-        lpParameters: PCWSTR(params.as_ptr()),
-        nShow: SW_HIDE.0,
-        ..Default::default()
-    };
-    if let Err(e) = unsafe { ShellExecuteExW(&mut info) } {
-        return Err(if e.code() == ERROR_CANCELLED.to_hresult() { "o Windows não deu permissão de administrador".into() } else { e.message() });
-    }
-    if info.hProcess.is_invalid() {
-        return Err("o Windows não devolveu o processo da instalação".into());
-    }
-    let mut code = 0u32;
-    let got = unsafe {
-        WaitForSingleObject(info.hProcess, INFINITE);
-        let got = GetExitCodeProcess(info.hProcess, &mut code);
-        let _ = CloseHandle(info.hProcess);
-        got
-    };
-    got.map_err(|e| e.message())?;
-    Ok(code)
-}
 
 /// `token` pertence ao grupo de administradores? Usado pelo serviço depois de
 /// `ImpersonateNamedPipeClient` pra decidir se aceita alterações daquele cliente.

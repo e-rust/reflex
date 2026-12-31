@@ -21,6 +21,7 @@ use crate::media::{caps, clock};
 use crate::platform::desktop::DesktopFollower;
 use crate::platform::display::DisplayOverride;
 use crate::platform::power::DisplayAwake;
+use aylis::controls::resource_usage;
 use crate::platform::timer::HighResTimer;
 use crate::proto::codec::Codec;
 use crate::proto::msg::{Chroma, DesiredDisplay, Refine, VideoFrame};
@@ -306,8 +307,8 @@ pub fn run(initial: EngineConfig, cmds: Receiver<EngineCmd>, events: Sender<Engi
     let mut shape_id = 0u32;
     // Resolução/escala que a sessão mudou; desfeitas quando o motor para (drop).
     let mut display = DisplayOverride::default();
-    let mut cpu = crate::platform::cpu::CpuMeter::default();
-    cpu.sample();
+    // A CPU vale desde a leitura anterior: a 1ª só marca o início.
+    resource_usage();
 
     loop {
         awake.refresh();
@@ -364,10 +365,9 @@ pub fn run(initial: EngineConfig, cmds: Receiver<EngineCmd>, events: Sender<Engi
             // Que encoder (e de que tamanho): o pedido pode ter caído noutro codec.
             let (w, h) = st.encoder.size();
             let line = format!("{} {w}x{h} | {line}", st.encoder.name());
-            let line = match cpu.sample() {
-                Some(f) => format!("{line} | CPU da máquina {:.0}%", f * 100.0),
-                None => line,
-            };
+            // Negativo: o sistema não diz.
+            let cpu = resource_usage().system_cpu;
+            let line = if cpu >= 0.0 { format!("{line} | CPU da máquina {cpu:.0}%") } else { line };
             log::info!("{line}");
             let _ = events.send(EngineEvent::Report(line));
         }

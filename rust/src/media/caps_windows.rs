@@ -67,7 +67,7 @@ fn hw_decode_profiles(dev: &Device) -> Vec<GUID> {
     (0..n).filter_map(|i| unsafe { video.GetVideoDecoderProfile(i) }.ok()).collect()
 }
 
-/// Decoders: hardware pelos perfis da placa; software pro H.264/HEVC.
+/// Decoders: hardware pelos perfis da placa; software pra todos.
 pub fn decoders() -> Vec<CodecCap> {
     let profiles = Device::create().map(|d| hw_decode_profiles(&d)).unwrap_or_default();
     decoders_from_profiles(&profiles)
@@ -84,10 +84,8 @@ pub fn decoders_from_profiles(profiles: &[GUID]) -> Vec<CodecCap> {
             out.push(CodecCap { codec, hw: true });
         }
     }
-    // Software: esta build tem h264 e hevc (AV1 só por hardware).
-    out.push(CodecCap { codec: Codec::H264, hw: false });
-    out.push(CodecCap { codec: Codec::Hevc, hw: false });
-    out.push(CodecCap { codec: Codec::Lossless, hw: false });
+    // Software: esta build tem h264, hevc e o dav1d (AV1).
+    out.extend([Codec::H264, Codec::Hevc, Codec::Av1, Codec::Lossless].map(|codec| CodecCap { codec, hw: false }));
     out
 }
 
@@ -98,12 +96,14 @@ mod tests {
     #[test]
     fn software_decoders_always_listed() {
         let d = decoders_from_profiles(&[]);
-        assert!(d.contains(&CodecCap { codec: Codec::H264, hw: false }));
-        assert!(!d.iter().any(|c| c.codec == Codec::Av1));
+        assert!(!d.iter().any(|c| c.hw));
+        for codec in [Codec::H264, Codec::Hevc, Codec::Av1, Codec::Lossless] {
+            assert!(d.contains(&CodecCap { codec, hw: false }), "{codec:?}");
+        }
     }
 
     #[test]
-    fn av1_needs_hardware_profile() {
+    fn hardware_av1_needs_the_card_profile() {
         let d = decoders_from_profiles(&[D3D11_DECODER_PROFILE_AV1_VLD_PROFILE0]);
         assert!(d.contains(&CodecCap { codec: Codec::Av1, hw: true }));
     }

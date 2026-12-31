@@ -39,7 +39,7 @@ async fn lossless_frames_arrive_at_full_size_and_opaque() {
     let monitor = reflex::media::capture::monitors().into_iter().next().expect("um monitor");
     // Sem perda não escala (o pedido era 1280x720) e a tela chega opaca.
     assert_eq!((f.width, f.height), (monitor.width, monitor.height), "monitores: {:?}", reflex::media::capture::monitors());
-    assert!(f.data.iter().skip(3).step_by(4).all(|a| *a == 255));
+    assert!(f.data().iter().skip(3).step_by(4).all(|a| *a == 255));
     println!("sem perda: {frames} quadros de {}x{}", f.width, f.height);
 }
 
@@ -98,7 +98,7 @@ async fn session_frames(codec: CodecChoice) -> (usize, Option<reflex::media::dec
     while tokio::time::Instant::now() < deadline {
         match tokio::time::timeout(std::time::Duration::from_secs(1), ev_rx.recv()).await {
             Ok(Some(ViewerEvent::Frame(f))) => {
-                assert!(f.width > 0 && !f.data.is_empty());
+                assert!(f.width > 0 && !f.data().is_empty());
                 frames += 1;
                 last = Some(f);
                 if frames >= 3 {

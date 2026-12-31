@@ -20,7 +20,7 @@ path = "src/main.rs"
 # De onde vem o aylis: a chave `sdk` do projeto (o crates.io, ou uma pasta). As features
 # (dados, mídia...) são as que os forms usam; a IDE atualiza a lista a cada "Gerar código".
 [dependencies]
-aylis = { version = "0.31.0", default-features = false, features = ["ui"] }
+aylis = { version = "0.35.0", default-features = false, features = ["ui"] }
 # Protocolo, rede e autenticação (proto, net, auth).
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -61,7 +61,9 @@ pipewire = "0.10"
 # Windows: serviço e a API. (`target_os = "windows"`, e não `windows`: o bloco
 # `cfg(windows)` é do renderizador, que a IDE reescreve.)
 [target.'cfg(target_os = "windows")'.dependencies]
-windows-service = "0.8"
+# O decoder do FFmpeg. Direto, e não pela feature `media-ffmpeg` do `aylis`, que traria
+# os componentes de áudio e vídeo pro executável; a versão acompanha a dele.
+aylis-media = { version = "0.35.0", default-features = false, features = ["ffmpeg"] }
 windows-core = "0.61"
 windows = { version = "0.61", features = [
   "Win32_Devices_DeviceAndDriverInstallation",
@@ -114,29 +116,29 @@ dev = ["aylis/dev"]
 # Embute forms, temas e assets no executável (e o ícone no .exe do Windows); o
 # embed-resource põe o manifesto do Reflex (DPI, UTF-8, console destacado).
 [build-dependencies]
-aylis-build = { version = "0.31.0" }
+aylis-build = { version = "0.35.0" }
 embed-resource = "3"
 
 # aylis:render: o renderizador de cada plataforma (Projeto → Opções; a IDE reescreve este bloco)
 # Windows: Direct2D
 [target.'cfg(windows)'.dependencies]
-aylis = { version = "0.31.0", default-features = false, features = ["d2d"] }
+aylis = { version = "0.35.0", default-features = false, features = ["d2d"] }
 
 # Linux: Automático (Skia GPU, senão CPU)
 [target.'cfg(target_os = "linux")'.dependencies]
-aylis = { version = "0.31.0", default-features = false, features = ["skia-gpu", "skia-cpu"] }
+aylis = { version = "0.35.0", default-features = false, features = ["skia-gpu", "skia-cpu"] }
 
 # macOS: Automático (Skia GPU, senão CPU)
 [target.'cfg(target_os = "macos")'.dependencies]
-aylis = { version = "0.31.0", default-features = false, features = ["skia-gpu", "skia-cpu"] }
+aylis = { version = "0.35.0", default-features = false, features = ["skia-gpu", "skia-cpu"] }
 
 # Android: Automático (Skia GPU, senão CPU)
 [target.'cfg(target_os = "android")'.dependencies]
-aylis = { version = "0.31.0", default-features = false, features = ["skia-gpu", "skia-cpu"] }
+aylis = { version = "0.35.0", default-features = false, features = ["skia-gpu", "skia-cpu"] }
 
 # iOS: Skia CPU
 [target.'cfg(target_os = "ios")'.dependencies]
-aylis = { version = "0.31.0", default-features = false, features = ["skia-cpu"] }
+aylis = { version = "0.35.0", default-features = false, features = ["skia-cpu"] }
 
 # aylis:render-end
 

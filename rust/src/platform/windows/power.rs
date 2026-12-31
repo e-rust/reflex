@@ -16,6 +16,10 @@ const REFRESH: Duration = Duration::from_secs(30);
 
 /// Enquanto existir, a tela e o sistema não dormem. O estado é da THREAD:
 /// crie e mantenha na thread de captura e chame [`DisplayAwake::refresh`] no laço.
+///
+/// O `keep_awake` do Aylis não serve aqui: pede uma vez só, sem renovar, e
+/// este agente roda também na tela de login e na bloqueada, onde o Windows
+/// apaga a tela por conta própria.
 pub struct DisplayAwake {
     last: Instant,
 }

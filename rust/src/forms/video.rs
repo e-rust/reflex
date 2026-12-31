@@ -42,9 +42,8 @@ pub fn abrir(ui: &mut Ui, a: Abertura) {
     if let Some(c) = FrmVideo::components_of(ui, form) {
         c.form.set_caption(ui, a.titulo.as_str());
         c.tmrVideo.set_enabled(ui, true);
-        // Super, Alt+Tab e cia. vão pra lá com a janela em primeiro plano. No
-        // Windows quem prende é o gancho do `crate::video::teclado`.
-        c.kcTeclado.set_active(ui, !cfg!(windows));
+        // Win/Super, Alt+Tab e cia. vão pra lá com a janela em primeiro plano.
+        c.kcTeclado.set_active(ui, true);
     }
     if let Some(f) = ui.form_instance_mut::<FrmVideo>(form) {
         f.data.estado = Some(Rc::new(RefCell::new(Estado::new(a))));
@@ -62,7 +61,7 @@ pub fn pintar(ui: &mut Ui, form: ComponentId) {
         let mut mostrar = false;
         if let Some(f) = quadro {
             e.quadro = Some((f.width, f.height));
-            e.ultima = Some(aylis::core::Image::bgra(f.width, f.height, f.data));
+            e.ultima = Some(f.into_image());
             // 1º quadro: a janela aparece (o timer a ajusta à tela remota).
             mostrar = !std::mem::replace(&mut e.mostrada, true);
         }
@@ -205,17 +204,13 @@ fn por_cursor(ui: &mut Ui, tela: crate::generated::FrameView, pick: CursorPick, 
 // Os handlers têm o nome do componente (`btnSalvar_click`).
 #[allow(non_snake_case)]
 impl FrmVideo {
-    /// A janela passou a existir: a escala dela, o teclado, as travas iguais às
+    /// A janela passou a existir: a escala dela, as travas iguais às
     /// daqui, o tamanho pedido (resolução "igual à janela") e para a frente.
     pub fn frmVideo_window_created(&mut self, ui: &mut Ui, sender: crate::generated::Form) {
         let Some(estado) = self.data.estado.clone() else { return };
         let grande = {
             let mut e = estado.borrow_mut();
             e.escala = ui.form_scale(sender.id);
-            #[cfg(windows)]
-            if let Some(hwnd) = aylis::platform::win::hwnd(sender.id) {
-                e.prender_teclado(hwnd);
-            }
             e.travas(ui.lock_keys());
             log::info!("janela de vídeo pronta (escala {})", e.escala);
             e.pedir_tamanho.is_some().then_some(e.escala)
@@ -377,7 +372,7 @@ mod tests {
             clipboard: ClipboardMode::Off,
         };
         let (w, h) = (1280, 760);
-        *saida.quadro.lock().unwrap() = Some(BgraFrame { width: w, height: h, data: vec![255; (w * h * 4) as usize] });
+        *saida.quadro.lock().unwrap() = Some(BgraFrame::new(w, h, vec![255; (w * h * 4) as usize]));
         abrir(ui, Abertura { titulo: "teste".into(), saida, input, opcoes, pedir_tamanho: None });
         // A pintura pedida pela conexão mostra a janela.
         ui.process_posted();

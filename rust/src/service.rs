@@ -7,6 +7,11 @@
 //! separado das chamadas ao Windows, e por isso testável.
 
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::time::Duration;
+
+use aylis::platform_console::{ServiceControl, run_windows_service};
 
 use crate::platform::session::{self, Child};
 
@@ -109,91 +114,67 @@ fn console_has_user() -> bool {
     session::active_console_session().map(session::has_logged_user).unwrap_or(false)
 }
 
-/// Laço do supervisor até `stop` sinalizar. Usado pelo serviço e dá pra rodar
+/// De quanto em quanto tempo o supervisor confere os processos sem ninguém avisar.
+const CHECK: Duration = Duration::from_secs(2);
+
+/// Espera a próxima conferência: [`CHECK`], ou antes quando o Windows avisa que
+/// uma sessão mudou (entrou, saiu, trocou de usuário). `false`: é pra parar.
+fn wait_next(controls: &Receiver<ServiceControl>, every: Duration) -> bool {
+    match controls.recv_timeout(every) {
+        Ok(ServiceControl::Stop) => false,
+        Ok(_) | Err(RecvTimeoutError::Timeout) => true,
+        Err(RecvTimeoutError::Disconnected) => {
+            // Em primeiro plano ninguém manda pedidos.
+            std::thread::sleep(every);
+            true
+        }
+    }
+}
+
+/// Laço do supervisor até pedirem pra parar. Usado pelo serviço e dá pra rodar
 /// em primeiro plano (depuração: `reflex --service` num terminal admin).
-pub fn supervise(stop: std::sync::Arc<std::sync::atomic::AtomicBool>) {
-    use std::sync::atomic::Ordering;
+fn supervise(controls: &Receiver<ServiceControl>) {
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("reflex.exe"));
     let mut sup = Supervisor::new(exe);
     let mut screen = crate::vdd::Watcher::default();
-    while !stop.load(Ordering::Relaxed) {
+    loop {
         sup.reconcile();
         screen.tick();
-        std::thread::sleep(std::time::Duration::from_secs(2));
+        if !wait_next(controls, CHECK) {
+            break;
+        }
     }
     sup.stop_all();
 }
 
-windows_service::define_windows_service!(ffi_service_main, service_main);
-
-/// `ERROR_FAILED_SERVICE_CONTROLLER_CONNECT`: o processo não foi iniciado pelo SCM.
-const NOT_FROM_SCM: i32 = 1063;
-
-/// Ponto de entrada do `--service`. Iniciado pelo SCM, registra o serviço;
-/// rodado à mão (terminal admin, depuração), cai no modo primeiro plano.
+/// Ponto de entrada do `--service`. Iniciado pelo SCM, atende como serviço (a
+/// ponte com o SCM é a do Aylis); rodado à mão (terminal admin, depuração), o
+/// despachante recusa e o supervisor fica em primeiro plano.
 pub fn run_service() -> i32 {
-    match windows_service::service_dispatcher::start(crate::platform::service_ctrl::SERVICE_NAME, ffi_service_main) {
-        Ok(()) => 0,
-        Err(windows_service::Error::Winapi(e)) if e.raw_os_error() == Some(NOT_FROM_SCM) => {
-            log::info!("fora do SCM: supervisor em primeiro plano");
-            run_supervisor(std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)));
-            0
-        }
-        Err(e) => {
-            log::error!("dispatcher do serviço: {e}");
-            1
-        }
+    let served = run_windows_service(|status, set_control| {
+        let (send, controls) = channel();
+        set_control(Arc::new(move |request| {
+            let _ = send.send(request);
+        }));
+        status.running(false);
+        run_supervisor(&controls);
+        status.stopped(0);
+    });
+    if let Err(e) = served {
+        log::info!("supervisor em primeiro plano ({e})");
+        run_supervisor(&channel().1);
     }
+    0
 }
 
-/// Pipe de configuração numa thread e o supervisor na atual, até `stop`.
-fn run_supervisor(stop: std::sync::Arc<std::sync::atomic::AtomicBool>) {
+/// Pipe de configuração numa thread e o supervisor na atual, até o pedido de parar.
+fn run_supervisor(controls: &Receiver<ServiceControl>) {
     std::thread::spawn(crate::config_pipe::serve);
     // O gerenciamento: o elo com o gerenciador e, se houver, o gerenciador daqui.
     std::thread::spawn(crate::gerencia::maquina::rodar);
     log::info!("supervisor iniciado");
-    supervise(stop);
+    supervise(controls);
     log::info!("supervisor encerrado");
-}
-
-/// Chamado pelo SCM numa thread dele.
-fn service_main(_args: Vec<std::ffi::OsString>) {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::Arc;
-    use windows_service::service::{ServiceControl, ServiceControlAccept, ServiceExitCode, ServiceState, ServiceStatus, ServiceType};
-    use windows_service::service_control_handler::{self, ServiceControlHandlerResult};
-
-    let stop = Arc::new(AtomicBool::new(false));
-    let stop_handler = stop.clone();
-    let handler = move |control| match control {
-        ServiceControl::Stop | ServiceControl::Shutdown => {
-            stop_handler.store(true, Ordering::Relaxed);
-            ServiceControlHandlerResult::NoError
-        }
-        ServiceControl::Interrogate => ServiceControlHandlerResult::NoError,
-        _ => ServiceControlHandlerResult::NotImplemented,
-    };
-    let status = match service_control_handler::register(crate::platform::service_ctrl::SERVICE_NAME, handler) {
-        Ok(s) => s,
-        Err(e) => {
-            log::error!("registrar o controle do serviço: {e}");
-            return;
-        }
-    };
-    let report = |state: ServiceState, accept: ServiceControlAccept| {
-        let _ = status.set_service_status(ServiceStatus {
-            service_type: ServiceType::OWN_PROCESS,
-            current_state: state,
-            controls_accepted: accept,
-            exit_code: ServiceExitCode::Win32(0),
-            checkpoint: 0,
-            wait_hint: std::time::Duration::default(),
-            process_id: None,
-        });
-    };
-    report(ServiceState::Running, ServiceControlAccept::STOP | ServiceControlAccept::SHUTDOWN);
-    run_supervisor(stop);
-    report(ServiceState::Stopped, ServiceControlAccept::empty());
 }
 
 #[cfg(test)]
@@ -214,6 +195,22 @@ mod tests {
     #[test]
     fn logged_in_wants_both() {
         assert_eq!(plan(Some(2), true), Desired { session: Some(2), want_agent: true, want_user: true });
+    }
+
+    #[test]
+    fn a_session_change_wakes_the_supervisor_and_stop_ends_it() {
+        let long = Duration::from_secs(60);
+        let (send, controls) = channel();
+        send.send(ServiceControl::Session(aylis::platform_console::SessionChange::Logon, 1)).unwrap();
+        send.send(ServiceControl::Stop).unwrap();
+        let start = std::time::Instant::now();
+        assert!(wait_next(&controls, long)); // confere já, sem esperar o prazo
+        assert!(!wait_next(&controls, long));
+        assert!(start.elapsed() < Duration::from_secs(10));
+        // Ninguém pediu nada (com e sem quem peça): segue conferindo.
+        assert!(wait_next(&controls, Duration::from_millis(1)));
+        drop(send);
+        assert!(wait_next(&controls, Duration::from_millis(1)));
     }
 
     #[test]

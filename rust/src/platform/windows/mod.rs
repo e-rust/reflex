@@ -15,7 +15,6 @@
 //! - [`paths`]: pastas do Reflex.
 
 pub mod clipboard;
-pub mod cpu;
 pub mod desktop;
 pub mod devices;
 pub mod display;

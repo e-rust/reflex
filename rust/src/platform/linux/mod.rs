@@ -4,7 +4,6 @@
 //! - [`paths`]: pastas do Reflex (XDG);
 //! - [`secret`]: segredos em disco, num arquivo que só o dono lê;
 //! - [`service_ctrl`]: o serviço do usuário no systemd;
-//! - [`cpu`]: uso de CPU (`/proc/stat`);
 //! - [`clipboard`]: o clipboard (ainda sem sincronizar);
 //! - [`lock`]: a tela bloqueada, pelo logind, e o desbloqueio pela senha;
 //! - [`gdm`]: entrar na sessão de um usuário pela tela de login (o GDM);
@@ -14,7 +13,6 @@
 //!   na tela e que no Linux não se aplica ou ainda não existe.
 
 pub mod clipboard;
-pub mod cpu;
 pub mod gdm;
 pub mod input;
 pub mod lock;

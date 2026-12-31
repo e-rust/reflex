@@ -6,6 +6,7 @@ use crate::platform::service_ctrl::{self, ServiceState};
 use crate::proto::msg::{AdminRequest, AdminResponse, InviteInfo, MachineStatus, UserInfo};
 use crate::proto::perms::Level;
 use crate::configclient;
+use crate::escolha::list_item;
 use crate::generated::ListViewItem;
 
 /// Tudo o que a aba mostra, já em texto.
@@ -85,7 +86,7 @@ fn instalar() -> Result<(), String> {
     #[cfg(windows)]
     {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        match crate::platform::elevation::run_elevated(&exe, "--install")? {
+        match aylis::platform::run_elevated_wait(&exe, &["--install".into()], true)? {
             0 => Ok(()),
             code => Err(falha_ao_ativar(code, &exe, &crate::logger::log_dir(true).join("install.log"))),
         }
@@ -103,7 +104,7 @@ fn instalar() -> Result<(), String> {
 /// A mensagem quando o `--install` elevado sai com erro: ele roda sem janela,
 /// então o motivo fica no log e no terminal. Pura.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn falha_ao_ativar(code: u32, exe: &std::path::Path, log: &std::path::Path) -> String {
+fn falha_ao_ativar(code: i32, exe: &std::path::Path, log: &std::path::Path) -> String {
     format!(
         "A instalação do serviço terminou com o código {code}.\n\nO motivo fica em {} ou aparece rodando, num terminal como administrador:\n\"{}\" --install",
         log.display(),
@@ -186,7 +187,7 @@ fn convite(invite: Option<&InviteInfo>) -> (String, &'static str) {
 
 /// Os usuários como itens do `ListView`: o nome e, embaixo, `Nível · ID`.
 fn lista_usuarios(usuarios: &[UserInfo]) -> Vec<ListViewItem> {
-    usuarios.iter().map(|u| ListViewItem { title: u.name.clone(), detail: format!("{} · {}", nivel(u.level), u.access_id) }).collect()
+    usuarios.iter().map(|u| list_item(u.name.clone(), format!("{} · {}", nivel(u.level), u.access_id))).collect()
 }
 
 #[cfg(test)]
@@ -239,7 +240,7 @@ mod tests {
         let r = resumo(&Leitura { estado: ServiceState::Running, status: Ok(status(None, true)), usuarios: vec![usuario("Ana; Paula", Level::Master)] });
         assert_eq!(r.id, "ID desta máquina: ABCD-1234");
         assert_eq!(r.enderecos, "Endereços: 192.168.0.10:47800");
-        assert_eq!(r.usuarios, [ListViewItem { title: "Ana; Paula".into(), detail: "Master · VUNS-P7N6".into() }]);
+        assert_eq!(r.usuarios, [list_item("Ana; Paula".into(), "Master · VUNS-P7N6".into())]);
         assert_eq!(r.botao_compartilhar, "Compartilhar acesso");
         assert!(r.pode_compartilhar);
     }

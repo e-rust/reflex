@@ -23,7 +23,9 @@ impl DesktopFollower {
     }
 }
 
-/// Manter a tela acesa durante a sessão (ainda não no Linux).
+/// Manter a tela acesa durante a sessão (ainda não no Linux: o `keep_awake` do
+/// Aylis usa o `systemd-inhibit`, e o polkit o nega ao serviço do usuário sem
+/// uma sessão gráfica dele aberta).
 #[derive(Debug, Default)]
 pub struct DisplayAwake;
 

@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use reflex::media::caps::{decoders, probe_encoders};
 use reflex::media::capture::ScreenCapture;
-use reflex::media::decode::{AvDecoder, VideoDecoder};
+use reflex::media::decode::{FfmpegDecoder, VideoDecoder};
 use reflex::media::encode::{open_encoder, EncoderConfig, FULL_CHROMA_BACKEND};
 use reflex::media::gpu::{BgraReadback, BgraTexture, Device, Nv12Converter};
 use reflex::proto::codec::Codec;
@@ -49,27 +49,26 @@ fn encode_decode_every_codec_preserves_colors() {
     for choice in encs {
         let cfg = EncoderConfig { codec: choice.cap.codec, backend: choice.backend.to_string(), width: w, height: h, fps: 60, bitrate_kbps: 8000, vbv_frames: 1, chroma444: false };
         let mut enc = open_encoder(&dev, &cfg).unwrap();
-        let hw_dec = decs.iter().any(|d| d.codec == choice.cap.codec && d.hw);
-        let mut dec = AvDecoder::open(choice.cap.codec, hw_dec).unwrap();
-        let mut decoded = None;
-        let mut total = 0usize;
-        let t0 = Instant::now();
-        for i in 0..30 {
-            for p in enc.encode(&dev, &conv.nv12, i == 0 || i == 20).unwrap() {
-                total += p.data.len();
-                if let Some(f) = dec.decode(&p.data).unwrap() {
-                    decoded = Some(f);
-                }
-            }
+        if choice.cap.codec == Codec::Lossless {
+            continue; // não passa pelo FFmpeg (os testes de `lossless_codec`)
         }
-        let f = decoded.unwrap_or_else(|| panic!("{}: nada decodificado", choice.backend));
-        assert_eq!((f.width, f.height), (w, h));
-        let at = |x: u32| &f.data[((h / 2 * w + x) * 4) as usize..][..3];
-        println!("{}: {} KB/30 quadros, {:?}, decode hw={}, amostras {:?} {:?} {:?} {:?}", choice.backend, total / 1024, t0.elapsed(), dec.is_hardware(), at(w / 8), at(3 * w / 8), at(5 * w / 8), at(7 * w / 8));
-        assert!(close(at(w / 8), [255, 255, 255]), "{}: branco", choice.backend);
-        assert!(close(at(3 * w / 8), [0, 0, 255]), "{}: vermelho", choice.backend);
-        assert!(close(at(5 * w / 8), [0, 255, 0]), "{}: verde", choice.backend);
-        assert!(close(at(7 * w / 8), [255, 0, 0]), "{}: azul", choice.backend);
+        let packets: Vec<Vec<u8>> = (0..30).flat_map(|i| enc.encode(&dev, &conv.nv12, i == 0 || i == 20).unwrap()).map(|p| p.data).collect();
+        // Cada decoder anunciado: na placa (se ela tiver) e no processador.
+        for cap in decs.iter().filter(|d| d.codec == choice.cap.codec) {
+            let mut dec = FfmpegDecoder::open(cap.codec, cap.hw).unwrap();
+            let t0 = Instant::now();
+            let decoded = packets.iter().filter_map(|p| dec.decode(p).unwrap()).last();
+            let name = format!("{} → placa={}", choice.backend, cap.hw);
+            assert_eq!(dec.is_hardware(), cap.hw, "{name}");
+            let f = decoded.unwrap_or_else(|| panic!("{name}: nada decodificado"));
+            assert_eq!((f.width, f.height), (w, h));
+            let at = |x: u32| &f.data()[((h / 2 * w + x) * 4) as usize..][..3];
+            println!("{name}: {} pacotes em {:?}, amostras {:?} {:?} {:?} {:?}", packets.len(), t0.elapsed(), at(w / 8), at(3 * w / 8), at(5 * w / 8), at(7 * w / 8));
+            assert!(close(at(w / 8), [255, 255, 255]), "{name}: branco");
+            assert!(close(at(3 * w / 8), [0, 0, 255]), "{name}: vermelho");
+            assert!(close(at(5 * w / 8), [0, 255, 0]), "{name}: verde");
+            assert!(close(at(7 * w / 8), [255, 0, 0]), "{name}: azul");
+        }
     }
 }
 
@@ -84,7 +83,7 @@ fn cpu_h264_from_bgra_preserves_colors_and_is_fast() {
     let cfg = EncoderConfig { codec: Codec::H264, backend: "openh264".into(), width: w, height: h, fps: 30, bitrate_kbps: 6000, vbv_frames: 1, chroma444: false };
     let mut enc = open_encoder(&dev, &cfg).unwrap();
     assert!(enc.accepts_bgra());
-    let mut dec = AvDecoder::open(Codec::H264, false).unwrap();
+    let mut dec = FfmpegDecoder::open(Codec::H264, false).unwrap();
     let (mut decoded, mut upload_us) = (None, 0u32);
     for i in 0..30 {
         let packets = readback.read(&dev, &src.tex, None, |bgra, stride| enc.encode_bgra(bgra, stride, None, i == 0)).unwrap().unwrap();
@@ -96,7 +95,7 @@ fn cpu_h264_from_bgra_preserves_colors_and_is_fast() {
         }
     }
     let f = decoded.expect("nada decodificado");
-    let at = |x: u32| &f.data[((h / 2 * w + x) * 4) as usize..][..3];
+    let at = |x: u32| &f.data()[((h / 2 * w + x) * 4) as usize..][..3];
     println!("conversão na CPU: pior quadro {:.1} ms", upload_us as f64 / 1000.0);
     assert!(close(at(w / 8), [255, 255, 255]));
     assert!(close(at(3 * w / 8), [0, 0, 255]));
@@ -123,7 +122,7 @@ fn only_the_changed_region_is_read_and_converted() {
     let readback = BgraReadback::new(&dev, &screen).unwrap();
     let cfg = EncoderConfig { codec: Codec::H264, backend: "openh264".into(), width: w, height: h, fps: 30, bitrate_kbps: 8000, vbv_frames: 4, chroma444: false };
     let mut enc = open_encoder(&dev, &cfg).unwrap();
-    let mut dec = AvDecoder::open(Codec::H264, false).unwrap();
+    let mut dec = FfmpegDecoder::open(Codec::H264, false).unwrap();
     let mut last = None;
     let square = [Region { left: 200, top: 100, right: 400, bottom: 300 }];
     for i in 0..12 {
@@ -143,7 +142,7 @@ fn only_the_changed_region_is_read_and_converted() {
         }
     }
     let f = last.expect("nada decodificado");
-    let at = |x: u32, y: u32| &f.data[((y * w + x) * 4) as usize..][..3];
+    let at = |x: u32, y: u32| &f.data()[((y * w + x) * 4) as usize..][..3];
     assert!(close(at(300, 200), [0, 0, 0]), "o quadrado mudou: {:?}", at(300, 200));
     assert!(close(at(300, 500), [0, 0, 255]), "fora dele, o vermelho de antes: {:?}", at(300, 500));
     assert!(close(at(100, 200), [255, 255, 255]), "e o branco: {:?}", at(100, 200));
@@ -167,7 +166,7 @@ fn full_chroma_keeps_one_pixel_color_stripes() {
         let cfg = EncoderConfig { codec: Codec::H264, backend: FULL_CHROMA_BACKEND.into(), width: w, height: h, fps: 30, bitrate_kbps: 20000, vbv_frames: 8, chroma444 };
         let mut enc = open_encoder(&dev, &cfg).unwrap();
         // Pede a placa: no 4:4:4 ela não serve e o decoder cai pro software.
-        let mut dec = AvDecoder::open(Codec::H264, true).unwrap();
+        let mut dec = FfmpegDecoder::open(Codec::H264, true).unwrap();
         let mut last = None;
         for i in 0..20 {
             for p in readback.read(&dev, &src.tex, None, |bgra, stride| enc.encode_bgra(bgra, stride, None, i == 0)).unwrap().unwrap() {
@@ -177,7 +176,7 @@ fn full_chroma_keeps_one_pixel_color_stripes() {
             }
         }
         let f = last.expect("nada decodificado");
-        let at = |x: u32| f.data[((h / 2 * w + x) * 4) as usize..][..3].to_vec();
+        let at = |x: u32| f.data()[((h / 2 * w + x) * 4) as usize..][..3].to_vec();
         println!("4:4:4={chroma444}: pixel par {:?}, ímpar {:?}", at(100), at(101));
         close(&at(100), [0, 0, 255]) && close(&at(101), [255, 0, 0])
     };

@@ -12,7 +12,6 @@ pub const LIB_AVUTIL: &str = "avutil-59.dll";
 
 pub const AVMEDIA_TYPE_VIDEO: i32 = 0;
 
-pub const AV_PIX_FMT_YUV420P: c_int = 0;
 pub const AV_PIX_FMT_YUV444P: c_int = 5;
 pub const AV_PIX_FMT_NV12: c_int = 23;
 pub const AV_PIX_FMT_D3D11: c_int = 171;
@@ -22,9 +21,8 @@ pub const AVERROR_EAGAIN: c_int = -11;
 pub const AVERROR_EOF: c_int = -541_478_725;
 pub const AV_PKT_FLAG_KEY: c_int = 0x0001;
 
-/// `AVCodecContext.hw_frames_ctx` / `hw_device_ctx` / `extra_hw_frames` (avcodec-61, medidos no NoOBS).
+/// `AVCodecContext.hw_frames_ctx` / `extra_hw_frames` (avcodec-61, medidos no NoOBS).
 pub const OFFS_CODECCTX_HW_FRAMES_CTX: usize = 552;
-pub const OFFS_CODECCTX_HW_DEVICE_CTX: usize = 560;
 pub const OFFS_CODECCTX_EXTRA_HW_FRAMES: usize = 572;
 pub const OFFS_BUFREF_DATA: usize = 8;
 pub const OFFS_HWDEV_TYPE: usize = 8;
@@ -148,17 +146,13 @@ dll_api! {
     fn av_packet_alloc() -> *mut AVPacket;
     fn av_packet_free(pkt: *mut *mut AVPacket);
     fn av_packet_unref(pkt: *mut AVPacket);
-    fn av_new_packet(pkt: *mut AVPacket, size: c_int) -> c_int;
     fn avcodec_find_encoder_by_name(name: *const c_char) -> *const AVCodec;
-    fn avcodec_find_decoder_by_name(name: *const c_char) -> *const AVCodec;
     fn avcodec_alloc_context3(codec: *const AVCodec) -> *mut AVCodecContext;
     fn avcodec_free_context(avctx: *mut *mut AVCodecContext);
     fn avcodec_parameters_to_context(codec: *mut AVCodecContext, par: *const AVCodecParameters) -> c_int;
     fn avcodec_parameters_alloc() -> *mut AVCodecParameters;
     fn avcodec_parameters_free(par: *mut *mut AVCodecParameters);
     fn avcodec_open2(avctx: *mut AVCodecContext, codec: *const AVCodec, options: *mut *mut c_void) -> c_int;
-    fn avcodec_send_packet(avctx: *mut AVCodecContext, avpkt: *const AVPacket) -> c_int;
-    fn avcodec_receive_frame(avctx: *mut AVCodecContext, frame: *mut AVFrame) -> c_int;
     fn avcodec_send_frame(avctx: *mut AVCodecContext, frame: *const AVFrame) -> c_int;
     fn avcodec_receive_packet(avctx: *mut AVCodecContext, avpkt: *mut AVPacket) -> c_int;
     fn avcodec_flush_buffers(avctx: *mut AVCodecContext);
@@ -178,8 +172,6 @@ dll_api! {
     fn av_opt_set_int(obj: *mut c_void, name: *const c_char, val: i64, flags: c_int) -> c_int;
     fn av_opt_set_q(obj: *mut c_void, name: *const c_char, val: AVRational, flags: c_int) -> c_int;
     fn av_opt_set(obj: *mut c_void, name: *const c_char, val: *const c_char, flags: c_int) -> c_int;
-    fn av_hwdevice_ctx_create(device_ctx: *mut *mut c_void, device_type: c_int, device: *const c_char, opts: *mut c_void, flags: c_int) -> c_int;
-    fn av_hwframe_transfer_data(dst: *mut AVFrame, src: *const AVFrame, flags: c_int) -> c_int;
     fn av_buffer_ref(buf: *const c_void) -> *mut c_void;
     fn av_buffer_unref(buf: *mut *mut c_void);
     fn av_hwdevice_ctx_alloc(device_type: c_int) -> *mut c_void;

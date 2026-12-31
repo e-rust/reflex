@@ -527,7 +527,7 @@ fn tap_key(args: &[String]) -> Option<(u16, bool)> {
 
 /// BGRA → PNG RGBA.
 fn save_png(f: &BgraFrame, path: &str) -> Result<(), String> {
-    let mut rgba = f.data.clone();
+    let mut rgba = f.data().to_vec();
     for px in rgba.as_chunks_mut::<4>().0 {
         px.swap(0, 2);
         px[3] = 255;

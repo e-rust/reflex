@@ -226,7 +226,7 @@ impl LosslessDecoder {
                 at += src.len();
             }
         }
-        Ok(Some(BgraFrame { width: *w, height: *h, data: screen.clone() }))
+        Ok(Some(BgraFrame::new(*w, *h, screen.clone())))
     }
 }
 
@@ -302,7 +302,7 @@ mod tests {
         // Mesmo pedindo só um pedaço: sem keyframe ainda, vai a tela inteira.
         let got = roundtrip(&mut enc, &mut dec, &img, stride, Some(&[Region { left: 0, top: 0, right: 2, bottom: 2 }]), false).unwrap();
         assert_eq!((got.width, got.height), (37, 21));
-        assert_eq!(got.data, tight(&img, stride, 37, 21));
+        assert_eq!(got.data(), tight(&img, stride, 37, 21));
     }
 
     #[test]
@@ -312,7 +312,7 @@ mod tests {
         let (mut enc, mut dec) = (LosslessEncoder::open(&cfg(64, 48)).unwrap(), LosslessDecoder::default());
         roundtrip(&mut enc, &mut dec, &a, stride, None, false).unwrap();
         let got = roundtrip(&mut enc, &mut dec, &b, stride, Some(&[Region { left: 10, top: 5, right: 30, bottom: 15 }]), false).unwrap();
-        assert_eq!(got.data, tight(&b, stride, 64, 48));
+        assert_eq!(got.data(), tight(&b, stride, 64, 48));
     }
 
     #[test]
@@ -326,7 +326,7 @@ mod tests {
         let mut dec = LosslessDecoder::default();
         let mut enc2 = LosslessEncoder::open(&cfg(256, 128)).unwrap();
         roundtrip(&mut enc2, &mut dec, &a, stride, None, false);
-        assert_eq!(roundtrip(&mut enc2, &mut dec, &b, stride, None, false).unwrap().data, tight(&b, stride, 256, 128));
+        assert_eq!(roundtrip(&mut enc2, &mut dec, &b, stride, None, false).unwrap().data(), tight(&b, stride, 256, 128));
     }
 
     #[test]
@@ -337,10 +337,10 @@ mod tests {
         let later = enc.encode_bgra(&a, stride, Some(&[Region { left: 0, top: 0, right: 4, bottom: 4 }]), false).unwrap();
         // Viewer que entrou agora: o pacote não é keyframe.
         let mut late = LosslessDecoder::default();
-        assert_eq!(late.decode(&later[0].data).unwrap(), None);
+        assert!(late.decode(&later[0].data).unwrap().is_none());
         let key = enc.encode_bgra(&a, stride, None, true).unwrap();
         assert!(key[0].key);
-        assert_eq!(late.decode(&key[0].data).unwrap().unwrap().data, tight(&a, stride, 16, 16));
+        assert_eq!(late.decode(&key[0].data).unwrap().unwrap().data(), tight(&a, stride, 16, 16));
     }
 
     #[test]
@@ -349,7 +349,7 @@ mod tests {
         img.iter_mut().skip(3).step_by(4).for_each(|a| *a = 0);
         let (mut enc, mut dec) = (LosslessEncoder::open(&cfg(4, 4)).unwrap(), LosslessDecoder::default());
         let got = roundtrip(&mut enc, &mut dec, &img, stride, None, false).unwrap();
-        assert!(got.data.chunks(4).all(|p| p == [9, 8, 7, 255]));
+        assert!(got.data().chunks(4).all(|p| p == [9, 8, 7, 255]));
     }
 
     #[test]

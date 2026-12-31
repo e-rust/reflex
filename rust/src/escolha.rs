@@ -4,6 +4,13 @@
 //! Cada opção é um enum com `ALL` (a ordem da lista) e `label` (o texto): a
 //! lista sai dele, sem repetir os textos no form.
 
+use crate::generated::ListViewItem;
+
+/// Um item de `ListView` só com texto.
+pub fn list_item(title: String, detail: String) -> ListViewItem {
+    ListViewItem { title, detail, image: String::new() }
+}
+
 /// Os itens de um `ComboBox`, na ordem de `all`.
 pub fn items<T: Copy>(all: &[T], label: fn(T) -> &'static str) -> Vec<&'static str> {
     all.iter().map(|v| label(*v)).collect()

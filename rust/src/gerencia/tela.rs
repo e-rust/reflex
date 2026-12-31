@@ -5,6 +5,7 @@
 
 use crate::auth::gerencia::{self, Horario, DIA_INTEIRO, TODOS_OS_DIAS};
 use crate::auth::identity::AccessId;
+use crate::escolha::list_item;
 use crate::generated::ListViewItem;
 use crate::proto::msg::{AdminRequest, AdminResponse, GerenciaInfo, HostConfig, Senha};
 use crate::proto::perms::Level;
@@ -278,7 +279,7 @@ pub fn itens_contatos(contatos: &[Contato]) -> Vec<ListViewItem> {
         .map(|c| {
             let estado = if c.online { "" } else { " — desligada" };
             let fora = if c.agora { "" } else { " (fora do horário agora)" };
-            ListViewItem { title: format!("{}{estado}", c.nome), detail: format!("{} · {}{fora} · {}", nivel_texto(c.nivel), c.quando, endereco_do_contato(c)) }
+            list_item(format!("{}{estado}", c.nome), format!("{} · {}{fora} · {}", nivel_texto(c.nivel), c.quando, endereco_do_contato(c)))
         })
         .collect()
 }
@@ -295,7 +296,7 @@ pub fn itens_maquinas(e: &EstadoGerente, agora: u64) -> Vec<ListViewItem> {
                 EstadoMaquina::Ativa => " — desconectada".into(),
             };
             let etiquetas = if m.etiquetas.is_empty() { "sem etiqueta".into() } else { m.etiquetas.join(", ") };
-            ListViewItem { title: format!("{}{estado}", m.nome), detail: format!("{etiquetas} · contato {} · {}", quando(m.ultimo_contato, agora, data_hora), m.id) }
+            list_item(format!("{}{estado}", m.nome), format!("{etiquetas} · contato {} · {}", quando(m.ultimo_contato, agora, data_hora), m.id))
         })
         .collect()
 }
@@ -307,7 +308,7 @@ pub fn itens_pessoas(e: &EstadoGerente) -> Vec<ListViewItem> {
             let ativa = if p.ativa { "" } else { " (desativada)" };
             let regras = e.regras.iter().filter(|r| r.quem == Quem::Pessoa(p.id)).count();
             let ids: Vec<String> = p.viewers.iter().map(|v| v.to_string()).collect();
-            ListViewItem { title: format!("{}{ativa}", p.nome), detail: format!("{regras} regra(s) · {}", if ids.is_empty() { "sem ID".into() } else { ids.join(", ") }) }
+            list_item(format!("{}{ativa}", p.nome), format!("{regras} regra(s) · {}", if ids.is_empty() { "sem ID".into() } else { ids.join(", ") }))
         })
         .collect()
 }
@@ -332,10 +333,10 @@ pub fn itens_regras(e: &EstadoGerente) -> Vec<ListViewItem> {
         .iter()
         .map(|r| {
             let confirmar = if r.confirmar && r.nivel != Level::Master { " · pede Permitir" } else { "" };
-            ListViewItem {
-                title: format!("{} → {}", quem_texto(e, &r.quem), onde_texto(e, &r.onde)),
-                detail: format!("{} · {}{confirmar}", nivel_texto(r.nivel), r.quando.descrever(gerencia::data_curta)),
-            }
+            list_item(
+                format!("{} → {}", quem_texto(e, &r.quem), onde_texto(e, &r.onde)),
+                format!("{} · {}{confirmar}", nivel_texto(r.nivel), r.quando.descrever(gerencia::data_curta)),
+            )
         })
         .collect()
 }
@@ -345,7 +346,7 @@ pub fn itens_gerentes(e: &EstadoGerente) -> Vec<ListViewItem> {
         .iter()
         .map(|g| {
             let nome = e.pessoas.iter().find(|p| p.viewers.contains(g)).map_or_else(|| "sem nome".to_string(), |p| p.nome.clone());
-            ListViewItem { title: nome, detail: g.to_string() }
+            list_item(nome, g.to_string())
         })
         .collect()
 }

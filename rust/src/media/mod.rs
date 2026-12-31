@@ -15,11 +15,10 @@
 //! - `gpu`: dispositivo D3D11 e conversor BGRA → NV12 (com escala);
 //! - `capture`: DXGI Desktop Duplication (funciona na tela de login) e a
 //!   lista de monitores;
-//! - `ffi`, `av_decode` e o encoder do libavcodec em [`encode`] (AMF/NVENC
-//!   por GPU, Media Foundation por memória; decode D3D11VA ou software).
+//! - `ffi` e o encoder do libavcodec em [`encode`] (AMF/NVENC por GPU, Media
+//!   Foundation por memória);
+//! - `ffmpeg_decode`: o decode pelo FFmpeg do Aylis, na placa ou no processador.
 
-#[cfg(windows)]
-pub mod av_decode;
 pub mod caps;
 #[cfg(windows)]
 pub mod caps_windows;
@@ -32,6 +31,8 @@ pub mod decode;
 pub mod encode;
 #[cfg(windows)]
 pub mod ffi;
+#[cfg(windows)]
+pub mod ffmpeg_decode;
 pub mod frame_info;
 #[cfg(windows)]
 pub mod gpu;

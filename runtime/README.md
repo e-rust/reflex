@@ -12,9 +12,9 @@ baixa. O Publicar leva as DLLs do FFmpeg junto do exe (`publish.windows.files`).
 
 ## FFmpeg
 
-O `reflex.exe` carrega o FFmpeg (`rust/src/media/ffi`): os encoders de placa de
-vídeo (AMF, NVENC, Media Foundation) e todos os decoders (H.264, HEVC; AV1 pela
-placa). O script baixa a build LGPL do
+O `reflex.exe` carrega o FFmpeg: os encoders de placa de vídeo (AMF, NVENC,
+Media Foundation; `rust/src/media/ffi`) e os decoders de H.264, HEVC e AV1, na
+placa ou no processador (pelo Aylis; `rust/src/media/ffmpeg_decode.rs`). O script baixa a build LGPL do
 [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) (sem x264 e sem nada
 GPL), numa versão fixa com o hash conferido.
 
