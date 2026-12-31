@@ -57,7 +57,7 @@
   "locale": "pt-BR",
   "publish": {
     "app_name": "Reflex",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "icon": "assets/images/logo.png",
     "publisher": "e-rust",
     "windows": {

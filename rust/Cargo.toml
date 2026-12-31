@@ -1,7 +1,7 @@
 [package]
 name = "reflex"
 description = "Reflex: controle remoto de tela (um exe, vários modos — §5.3; a interface no Aylis)"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
 publish = false
